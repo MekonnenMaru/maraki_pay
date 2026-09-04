@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> | <%= typeof site !== 'undefined' && site ? site.brandName : 'Maraki Pay' %></title>
+  <meta name="description" content="<%= typeof site !== 'undefined' && site ? site.metaDescription : 'Maraki Pay — verify Ethiopian bank and wallet payments with one API.' %>">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      var saved = localStorage.getItem('vp-theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+</head>
+<body class="landing-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="landing-nav">
+    <a href="/" class="landing-brand" aria-label="<%= typeof site !== 'undefined' && site ? site.brandName : 'Maraki Pay' %> home">
+      <span class="brand-mark"><%= typeof site !== 'undefined' && site ? site.brandMark : 'MP' %></span>
+      <% const brand = typeof site !== 'undefined' && site ? site.brandName : 'Maraki Pay';
+         const payIdx = brand.toLowerCase().lastIndexOf(' pay');
+         const brandMain = payIdx > 0 ? brand.slice(0, payIdx) : brand;
+         const brandPay = payIdx > 0 ? brand.slice(payIdx + 1) : '';
+      %>
+      <span class="landing-brand-text"><%= brandMain %><% if (brandPay) { %><em><%= brandPay %></em><% } %></span>
+    </a>
+    <nav class="landing-links" aria-label="Primary">
+      <a href="/pricing"<%= typeof activePublicNav !== 'undefined' && activePublicNav === 'pricing' ? ' aria-current="page" class="is-active"' : '' %>>Pricing</a>
+      <a href="/docs"<%= typeof activePublicNav !== 'undefined' && activePublicNav === 'docs' ? ' aria-current="page" class="is-active"' : '' %>>Docs</a>
+      <a href="/api-docs">API</a>
+      <% if (typeof user !== 'undefined' && user) { %>
+        <a href="/dashboard">Dashboard</a>
+        <% if (user.role === 'ADMIN') { %><a href="/admin">Admin</a><% } %>
+        <a href="/logout">Sign out</a>
+      <% } else { %>
+        <a href="/login">Sign in</a>
+        <a href="/register" class="btn btn-sm landing-nav-cta">Get started</a>
+      <% } %>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+    </nav>
+  </header>
+  <main id="main">

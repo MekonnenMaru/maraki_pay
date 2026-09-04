@@ -1,0 +1,8 @@
+<%- include('../../partials/app-shell-start') %>
+<%- include('../../partials/verification-logs', {
+  listBasePath: '/admin/verifications',
+  showUserColumn: true,
+  showNewVerify: false,
+  canDeleteLogs: true,
+}) %>
+<%- include('../../partials/app-shell-end') %>

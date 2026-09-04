@@ -1,0 +1,238 @@
+<%- include('../partials/app-shell-start') %>
+
+<%
+  const activeTab = typeof tab === 'string' && tab ? tab : 'subscription';
+%>
+
+<% if (quota.needsTopUp) { %>
+  <div class="alert alert-warn">
+    You’ve used this month’s quota or ran out of credits.
+    <a href="/subscription?tab=credits">Buy more verifications</a> without changing your plan.
+  </div>
+<% } %>
+
+<div class="tabs page-tabs">
+  <button type="button" class="tab-btn <%= activeTab === 'subscription' ? 'active' : '' %>" data-tab="subscription">Subscription</button>
+  <button type="button" class="tab-btn <%= activeTab === 'credits' ? 'active' : '' %>" data-tab="credits">Credits</button>
+  <button type="button" class="tab-btn <%= activeTab === 'payments' ? 'active' : '' %>" data-tab="payments">Payments</button>
+</div>
+
+<div class="tab-panel <%= activeTab === 'subscription' ? 'active' : '' %>" data-tab-panel="subscription">
+  <div class="split-grid">
+    <div class="panel">
+      <div class="panel-head"><h2>Current plan</h2></div>
+      <div class="panel-body">
+        <dl class="meta-list">
+          <div><dt>Plan</dt><dd><%= planLabel %></dd></div>
+          <div><dt>Status</dt><dd><span class="badge badge-<%= profile.isActive ? 'ok' : 'off' %>"><%= profile.isActive ? 'Active' : 'Suspended' %></span></dd></div>
+          <div><dt>Plan limit</dt><dd><%= formatNumber(quota.planLimit) %> / mo</dd></div>
+          <div><dt>Bought this month</dt><dd><%= formatNumber(quota.topUpThisMonth) %></dd></div>
+          <div><dt>Effective quota</dt><dd><%= formatNumber(quota.effectiveLimit) %></dd></div>
+          <div><dt>Used this month</dt><dd><%= formatNumber(quota.usedThisMonth) %></dd></div>
+          <div><dt>Remaining</dt><dd><%= formatNumber(quota.remaining) %></dd></div>
+          <div><dt>Credits balance</dt><dd><%= formatNumber(profile.credits) %></dd></div>
+        </dl>
+        <div class="progress-track" style="margin-top:1rem">
+          <div class="progress-fill" style="width:<%= quota.effectiveLimit ? Math.min(100, Math.round(quota.usedThisMonth / quota.effectiveLimit * 100)) : 0 %>%"></div>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem">
+          <a href="/subscription?tab=credits" class="btn btn-sm">Buy verifications</a>
+          <a href="/subscription?tab=credits" class="btn btn-sm btn-outline">View credit ledger</a>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Need more this month?</h2></div>
+      <div class="panel-body">
+        <p style="color:var(--text-2);margin-bottom:0.75rem">
+          If you finish your plan limit early, buy a verification pack on the Credits tab.
+          Packs add credits and raise this month’s effective quota only.
+        </p>
+        <p class="muted">Plan upgrades raise your ongoing monthly limit. Top-ups are for the current month.</p>
+        <a href="/subscription?tab=credits" class="btn btn-sm" style="margin-top:1rem">Go to Credits</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Change plan</h2>
+      <span class="muted">Upgrade anytime. Paid plans go through checkout and admin confirmation.</span>
+    </div>
+    <div class="panel-body">
+      <div class="plan-grid">
+        <% plans.forEach(function (p) {
+          const current = profile.plan === p.code;
+          const currentOrder = currentPlan ? currentPlan.sortOrder : 0;
+          const upgrading = p.sortOrder > currentOrder;
+          const downgrading = p.sortOrder < currentOrder;
+        %>
+          <div class="plan-card <%= current ? 'current' : '' %>">
+            <h3><%= p.label %></h3>
+            <p style="font-size:1.2rem;font-weight:700;color:var(--brand);margin:0.35rem 0"><%= formatPlanPrice(p.priceEtb) %></p>
+            <p class="muted"><%= formatNumber(p.monthlyLimit) %> verifications / mo</p>
+            <% if (p.description) { %><p class="muted" style="font-size:0.8rem"><%= p.description %></p><% } %>
+            <% if (current) { %>
+              <span class="badge badge-ok" style="margin-top:0.85rem">Current plan</span>
+            <% } else if (p.priceEtb <= 0) { %>
+              <form method="POST" action="/subscription/plan" style="margin-top:0.85rem" data-confirm="Switch to <%= p.label %>?">
+                <input type="hidden" name="plan" value="<%= p.code %>">
+                <button class="btn btn-sm btn-outline" type="submit">Switch to <%= p.label %></button>
+              </form>
+            <% } else { %>
+              <a href="/checkout/plan/<%= encodeURIComponent(p.code) %>" class="btn btn-sm <%= upgrading ? '' : 'btn-outline' %>" style="margin-top:0.85rem">
+                <%= upgrading ? 'Upgrade' : (downgrading ? 'Downgrade' : 'Switch') %> — pay <%= formatPlanPrice(p.priceEtb) %>
+              </a>
+            <% } %>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tab-panel <%= activeTab === 'credits' ? 'active' : '' %>" data-tab-panel="credits">
+  <div class="credit-hero">
+    <p class="lbl">Current balance</p>
+    <p class="num"><%= formatNumber(profile.credits) %> Credits Remaining</p>
+    <p class="sub">
+      <%= formatNumber(quota.usedThisMonth) %> used this month ·
+      <%= formatNumber(quota.remaining) %> left of <%= formatNumber(quota.effectiveLimit) %> effective quota
+      <% if (quota.topUpThisMonth > 0) { %>
+        (plan <%= formatNumber(quota.planLimit) %> + bought <%= formatNumber(quota.topUpThisMonth) %>)
+      <% } %>
+    </p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Buy verifications for this month</h2>
+      <span class="muted">Pay on-platform with Telebirr, CBE Birr, or bank transfer. For higher monthly limits, <a href="/subscription?tab=subscription">upgrade your plan</a>.</span>
+    </div>
+    <div class="panel-body">
+      <div class="plan-grid">
+        <% packs.forEach(function (pack) { %>
+          <div class="plan-card">
+            <h3><%= pack.label %></h3>
+            <p style="font-size:1.25rem;font-weight:700;color:var(--brand);margin:0.35rem 0"><%= pack.priceEtb %> ETB</p>
+            <p class="muted">Adds <%= formatNumber(pack.credits) %> credits and the same amount to this month’s limit</p>
+            <% if (pack.priceEtb <= 0) { %>
+              <form method="POST" action="/credits/purchase" style="margin-top:0.85rem">
+                <input type="hidden" name="packId" value="<%= pack.id %>">
+                <button class="btn btn-sm" type="submit">Claim free pack</button>
+              </form>
+            <% } else { %>
+              <a href="/checkout/pack/<%= pack.id %>" class="btn btn-sm" style="margin-top:0.85rem">Buy with payment</a>
+            <% } %>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="lbl">Purchased</div><div class="num"><%= formatNumber(summary.purchased) %></div></div>
+    <div class="kpi"><div class="lbl">Used</div><div class="num"><%= formatNumber(summary.used) %></div></div>
+    <div class="kpi"><div class="lbl">Refunded</div><div class="num"><%= formatNumber(summary.refunded) %></div></div>
+    <div class="kpi"><div class="lbl">Bonus</div><div class="num"><%= formatNumber(summary.bonus) %></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Credit ledger</h2></div>
+    <div class="panel-body flush">
+      <% if (creditItems.length === 0) { %><div class="empty"><p>No credit movements yet.</p></div>
+      <% } else { %>
+      <div class="table-scroll"><table class="data-table">
+        <thead><tr><th>Type</th><th>Amount</th><th>Before</th><th>After</th><th>Description</th><th>Verification</th><th>Date</th></tr></thead>
+        <tbody>
+          <% creditItems.forEach(function (row) { %>
+            <tr>
+              <td><span class="badge badge-<%= badgeClass(row.type) %>"><%= row.type %></span></td>
+              <td><strong><%= row.amount > 0 ? '+' : '' %><%= row.amount %></strong></td>
+              <td><%= row.balanceBefore %></td>
+              <td><%= row.balanceAfter %></td>
+              <td><%= row.description || '—' %></td>
+              <td>
+                <% if (row.verification) { %>
+                  <a href="/verifications/<%= row.verification.id %>"><%= row.verification.reference %></a>
+                <% } else { %>—<% } %>
+              </td>
+              <td><%= formatDate(row.createdAt) %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table></div>
+      <% } %>
+    </div>
+  </div>
+  <% if (typeof creditPagination !== 'undefined' && creditPagination) { %>
+    <nav class="pagination">
+      <% if (creditPagination.page > 1) { %>
+        <a class="btn btn-sm btn-outline" href="<%= qs(Object.assign({}, filters, { tab: 'credits' }), { page: creditPagination.page - 1 }) %>">Previous</a>
+      <% } else { %>
+        <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Previous</span>
+      <% } %>
+      <span class="pagination-meta">Page <%= creditPagination.page %> of <%= creditPagination.pages %> · <%= formatNumber(creditPagination.total) %> records</span>
+      <% if (creditPagination.page < creditPagination.pages) { %>
+        <a class="btn btn-sm btn-outline" href="<%= qs(Object.assign({}, filters, { tab: 'credits' }), { page: creditPagination.page + 1 }) %>">Next</a>
+      <% } else { %>
+        <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Next</span>
+      <% } %>
+    </nav>
+  <% } %>
+</div>
+
+<div class="tab-panel <%= activeTab === 'payments' ? 'active' : '' %>" data-tab-panel="payments">
+  <div class="panel">
+    <div class="panel-head"><h2>Your payments</h2></div>
+    <div class="panel-body flush">
+      <% if (paymentItems.length === 0) { %>
+        <div class="empty"><p>No payment orders yet. Upgrade a plan or buy credits to create one.</p></div>
+      <% } else { %>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Amount</th>
+                <th>Method</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% paymentItems.forEach(function (o) { %>
+                <tr>
+                  <td><strong><%= o.label %></strong><div class="muted"><%= o.kind.replace('_', ' ') %></div></td>
+                  <td><%= o.amountEtb.toLocaleString() %> ETB</td>
+                  <td><%= o.method ? o.method.label : '—' %></td>
+                  <td><span class="badge badge-<%= o.status === 'PAID' ? 'ok' : (o.status === 'SUBMITTED' ? 'warn' : (o.status === 'REJECTED' || o.status === 'CANCELLED' ? 'off' : 'muted')) %>"><%= o.status.replace(/_/g, ' ') %></span></td>
+                  <td><%= formatDate(o.createdAt) %></td>
+                  <td><a href="/payments/<%= o.id %>" class="btn btn-sm btn-outline">Open</a></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+  <% if (typeof paymentPagination !== 'undefined' && paymentPagination && paymentPagination.pages > 1) { %>
+    <nav class="pagination">
+      <% if (paymentPagination.page > 1) { %>
+        <a class="btn btn-sm btn-outline" href="<%= qs(Object.assign({}, filters, { tab: 'payments' }), { page: paymentPagination.page - 1 }) %>">Previous</a>
+      <% } else { %>
+        <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Previous</span>
+      <% } %>
+      <span class="pagination-meta">Page <%= paymentPagination.page %> of <%= paymentPagination.pages %> · <%= formatNumber(paymentPagination.total) %> records</span>
+      <% if (paymentPagination.page < paymentPagination.pages) { %>
+        <a class="btn btn-sm btn-outline" href="<%= qs(Object.assign({}, filters, { tab: 'payments' }), { page: paymentPagination.page + 1 }) %>">Next</a>
+      <% } else { %>
+        <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Next</span>
+      <% } %>
+    </nav>
+  <% } %>
+</div>
+
+<%- include('../partials/app-shell-end') %>

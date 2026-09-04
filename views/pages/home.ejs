@@ -1,0 +1,152 @@
+<%- include('../partials/landing-header') %>
+
+<section class="landing-hero">
+  <div class="landing-hero-bg" aria-hidden="true">
+    <div class="landing-hero-orb landing-hero-orb-a"></div>
+    <div class="landing-hero-orb landing-hero-orb-b"></div>
+    <div class="landing-hero-grid"></div>
+  </div>
+  <div class="landing-hero-content">
+    <p class="landing-brand-signal"><%= site.heroBrandSignal %></p>
+    <h1><%= site.heroHeadline %></h1>
+    <p class="landing-hero-lead"><%= site.heroLead %></p>
+    <div class="landing-hero-actions">
+      <% if (!user) { %>
+        <a href="/register" class="btn"><%= site.heroPrimaryCta %></a>
+        <a href="/docs" class="btn btn-outline"><%= site.heroSecondaryCta %></a>
+      <% } else { %>
+        <a href="/verify" class="btn">Verify a payment</a>
+        <a href="/dashboard" class="btn btn-outline">Open dashboard</a>
+      <% } %>
+    </div>
+  </div>
+  <div class="landing-hero-visual" aria-hidden="true">
+    <% if (site.heroImageUrl) { %>
+      <div class="landing-hero-stage">
+        <img class="landing-hero-photo" src="<%= site.heroImageUrl %>" alt="">
+        <div class="landing-phone">
+          <div class="landing-phone-screen">
+            <div class="landing-verify-badge">
+              <span class="landing-verify-dot"></span>
+              Payment Verified
+            </div>
+            <p class="landing-verify-amount">135.00 <span>ETB</span></p>
+            <div class="landing-verify-rows">
+              <div><span>Reference</span><strong>DF79O7F16B</strong></div>
+              <div><span>Method</span><strong>Telebirr</strong></div>
+              <div><span>Status</span><strong class="ok-text">Verified</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    <% } else if (site.showReceiptCard) { %>
+      <div class="landing-receipt">
+        <div class="landing-receipt-top">
+          <span>Live check</span>
+          <span class="landing-receipt-status">VERIFIED</span>
+        </div>
+        <div class="landing-receipt-row"><span>Provider</span><strong>TELEBIRR</strong></div>
+        <div class="landing-receipt-row"><span>Reference</span><strong>DF79O7F16B</strong></div>
+        <div class="landing-receipt-row"><span>Amount</span><strong>1,500.00 ETB</strong></div>
+        <div class="landing-receipt-row"><span>Risk</span><strong>12 · clear</strong></div>
+      </div>
+    <% } %>
+  </div>
+</section>
+
+<section class="landing-rail" aria-label="Supported providers">
+  <p class="landing-rail-label"><%= site.providersLabel %></p>
+  <div class="landing-marquee">
+    <div class="landing-marquee-track">
+      <% providers.forEach(function(p) { %>
+        <span class="landing-provider"><%= p.name %></span>
+      <% }); %>
+      <% providers.forEach(function(p) { %>
+        <span class="landing-provider" aria-hidden="true"><%= p.name %></span>
+      <% }); %>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section landing-reveal">
+  <div class="landing-section-copy">
+    <h2><%= site.fraudTitle %></h2>
+    <p><%= site.fraudBody %></p>
+  </div>
+  <div class="landing-section-media landing-fraud-panel">
+    <div class="landing-fraud-line">
+      <span>Reference</span>
+      <span class="ok-text">Matched</span>
+    </div>
+    <div class="landing-fraud-line">
+      <span>Amount</span>
+      <span class="ok-text">Matched</span>
+    </div>
+    <div class="landing-fraud-line">
+      <span>Seen before</span>
+      <span class="warn-text">Flagged</span>
+    </div>
+    <p class="landing-fraud-note">Duplicate claim blocked · risk score 74</p>
+  </div>
+</section>
+
+<section class="landing-section landing-section-flip landing-reveal">
+  <div class="landing-section-copy">
+    <h2><%= site.apiTitle %></h2>
+    <p><%= site.apiBody %></p>
+  </div>
+  <div class="landing-code-panel">
+    <div class="landing-code-tabs">
+      <span class="is-active">cURL</span>
+      <span>POST /api/v1/verify</span>
+    </div>
+    <pre class="landing-code"><code>curl -X POST <%= typeof host !== 'undefined' ? host : '' %>/api/v1/verify \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: mp_your_key" \
+  -d '{
+    "provider": "CBE",
+    "reference": "FT1234567890",
+    "amount": 1500
+  }'</code></pre>
+  </div>
+</section>
+
+<section class="landing-split landing-reveal">
+  <div>
+    <h2><%= site.dxTitle %></h2>
+    <p><%= site.dxBody %></p>
+  </div>
+  <ul class="landing-list">
+    <li>
+      <strong>Subscriber dashboard</strong>
+      <span>Quota, Radar guardrails, verification logs</span>
+      <a href="/dashboard">Open →</a>
+    </li>
+    <li>
+      <strong>API keys</strong>
+      <span>Issue, lock, and revoke credentials</span>
+      <a href="/api-keys">Manage →</a>
+    </li>
+    <li>
+      <strong>Interactive docs</strong>
+      <span>Try every endpoint in Swagger UI</span>
+      <a href="/api-docs">Explore →</a>
+    </li>
+  </ul>
+</section>
+
+<section class="landing-close landing-reveal">
+  <h2><%= site.closeTitle %></h2>
+  <p><%= site.closeBody %></p>
+  <div class="landing-hero-actions">
+    <% if (!user) { %>
+      <a href="/register" class="btn"><%= site.closePrimaryCta %></a>
+      <a href="/pricing" class="btn btn-outline"><%= site.closeSecondaryCta %></a>
+    <% } else { %>
+      <a href="/verify" class="btn">Verify now</a>
+      <a href="/docs" class="btn btn-outline">Docs</a>
+    <% } %>
+  </div>
+</section>
+
+<%- include('../partials/landing-footer') %>

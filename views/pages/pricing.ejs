@@ -1,0 +1,100 @@
+<%- include('../partials/landing-header') %>
+
+<section class="pricing-page">
+  <header class="pricing-hero">
+    <p class="docs-eyebrow">Pricing</p>
+    <h1>Simple plans for Ethiopian payment verification.</h1>
+    <p class="docs-lead">
+      Start free, upgrade when volume grows, and buy credit packs any month you need a top-up.
+      Limits and prices come from the live catalog — what you see here is what you get.
+    </p>
+  </header>
+
+  <section class="pricing-section" id="plans" aria-labelledby="plans-heading">
+    <div class="pricing-section-head">
+      <h2 id="plans-heading">Subscription plans</h2>
+      <p>Monthly verification allowance. Upgrade anytime from your account.</p>
+    </div>
+
+    <% if (!plans.length) { %>
+      <p class="muted">No active plans are published yet.</p>
+    <% } else { %>
+      <div class="pricing-grid">
+        <% plans.forEach(function (p) {
+          const featured = p.isDefault;
+        %>
+          <article class="pricing-card <%= featured ? 'is-featured' : '' %>">
+            <% if (featured) { %><span class="pricing-badge">Popular</span><% } %>
+            <h3><%= p.label %></h3>
+            <p class="pricing-price"><%= formatPlanPrice(p.priceEtb) %></p>
+            <p class="pricing-meta"><%= formatNumber(p.monthlyLimit) %> verifications / month</p>
+            <% if (p.description) { %>
+              <p class="pricing-desc"><%= p.description %></p>
+            <% } %>
+            <ul class="pricing-features">
+              <li>Normalized JSON for every provider</li>
+              <li>API keys &amp; verification logs</li>
+              <li>Radar usage guardrails</li>
+            </ul>
+              <% if (user) { %>
+                <% if (p.priceEtb <= 0) { %>
+                  <a href="/subscription?tab=subscription" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta">Switch free</a>
+                <% } else { %>
+                  <a href="/checkout/plan/<%= p.code %>" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta">Choose plan</a>
+                <% } %>
+              <% } else { %>
+              <a href="/register" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta">
+                <%= p.priceEtb <= 0 ? 'Start free' : 'Get started' %>
+              </a>
+            <% } %>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="pricing-section" id="packs" aria-labelledby="packs-heading">
+    <div class="pricing-section-head">
+      <h2 id="packs-heading">Credit packs</h2>
+      <p>One-time top-ups for the current month when you outgrow your plan limit.</p>
+    </div>
+
+    <% if (!packs.length) { %>
+      <p class="muted">No credit packs are published yet.</p>
+    <% } else { %>
+      <div class="pricing-packs">
+        <% packs.forEach(function (pack) { %>
+          <article class="pricing-pack">
+            <div>
+              <h3><%= pack.label %></h3>
+              <p class="pricing-meta"><%= formatNumber(pack.credits) %> verifications</p>
+            </div>
+            <div class="pricing-pack-side">
+              <p class="pricing-price"><%= pack.priceEtb.toLocaleString() %> ETB</p>
+              <% if (user) { %>
+                <% if (pack.priceEtb <= 0) { %>
+                  <a href="/subscription?tab=credits" class="btn btn-sm btn-outline">Get pack</a>
+                <% } else { %>
+                  <a href="/checkout/pack/<%= pack.id %>" class="btn btn-sm btn-outline">Buy pack</a>
+                <% } %>
+              <% } else { %>
+                <a href="/register" class="btn btn-sm btn-outline">Sign up to buy</a>
+              <% } %>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="pricing-footnote">
+    <p>
+      Need help choosing?
+      <a href="/docs">Read the docs</a>
+      or
+      <% if (user) { %><a href="/subscription?tab=subscription">open billing</a><% } else { %><a href="/register">create a free account</a><% } %>.
+    </p>
+  </section>
+</section>
+
+<%- include('../partials/landing-footer') %>

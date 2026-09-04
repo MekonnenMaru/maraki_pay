@@ -1,0 +1,104 @@
+<%- include('../partials/app-shell-start') %>
+
+<div class="tip-banner">The full key is shown once at creation. After that only the prefix is stored.</div>
+
+<div class="panel" style="margin-bottom:1rem">
+  <div class="panel-head"><h2>Create API key</h2></div>
+  <div class="panel-body">
+    <form method="POST" action="/api-keys" class="inline-form">
+      <input class="input" type="text" name="name" placeholder="Key name" required>
+      <input class="input" type="datetime-local" name="expiresAt" title="Optional expiration">
+      <button class="btn" type="submit">Create key</button>
+    </form>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div class="filter-bar-row">
+    <input type="text" id="keySearch" class="input input-compact input-grow" placeholder="Search keys…">
+    <select id="statusFilter" class="input input-compact">
+      <option value="all">All statuses</option>
+      <option value="ACTIVE">Active</option>
+      <option value="LOCKED">Locked</option>
+      <option value="DISABLED">Disabled</option>
+    </select>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body flush">
+    <% if (keys.length === 0) { %>
+      <div class="empty"><p>No API keys yet.</p></div>
+    <% } else { %>
+      <div class="table-scroll">
+        <table class="data-table" id="keysTable">
+          <thead><tr><th>Name</th><th>Prefix</th><th>Status</th><th>Created</th><th>Last used</th><th>Expires</th><th>Actions</th></tr></thead>
+          <tbody>
+            <% keys.forEach(function (k) { %>
+              <tr data-name="<%= k.name.toLowerCase() %>" data-status="<%= k.status %>">
+                <td><strong><%= k.name %></strong></td>
+                <td><code><%= k.keyPrefix %>••••</code></td>
+                <td><span class="badge badge-<%= badgeClass(k.status) %>"><%= k.status %></span></td>
+                <td><%= formatDate(k.createdAt) %></td>
+                <td><%= formatDate(k.lastUsedAt) %></td>
+                <td><%= formatDate(k.expiresAt) %></td>
+                <td>
+                  <div class="table-actions">
+                    <% if (k.status !== 'ACTIVE') { %>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        data-open-modal="confirmActionModal"
+                        data-action="/api-keys/<%= k.id %>/enable"
+                        data-title="Enable API key"
+                        data-message="Enable “<%= k.name %>”?"
+                        data-submit="Enable"
+                        data-back="/api-keys"
+                      >Enable</button>
+                    <% } %>
+                    <% if (k.status === 'ACTIVE') { %>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        data-open-modal="confirmActionModal"
+                        data-action="/api-keys/<%= k.id %>/lock"
+                        data-title="Lock API key"
+                        data-message="Lock “<%= k.name %>”? Requests will be rejected until unlocked."
+                        data-submit="Lock"
+                        data-danger="1"
+                        data-back="/api-keys"
+                      >Lock</button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost-danger"
+                        data-open-modal="confirmActionModal"
+                        data-action="/api-keys/<%= k.id %>/disable"
+                        data-title="Disable API key"
+                        data-message="Disable “<%= k.name %>”?"
+                        data-submit="Disable"
+                        data-danger="1"
+                        data-back="/api-keys"
+                      >Disable</button>
+                    <% } %>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-ghost-danger"
+                      data-open-modal="confirmActionModal"
+                      data-action="/api-keys/<%= k.id %>/delete"
+                      data-title="Revoke API key"
+                      data-message="Permanently revoke “<%= k.name %>”? This cannot be undone."
+                      data-submit="Revoke"
+                      data-danger="1"
+                      data-back="/api-keys"
+                    >Revoke</button>
+                  </div>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/app-shell-end') %>

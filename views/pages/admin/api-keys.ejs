@@ -1,0 +1,85 @@
+<%- include('../../partials/app-shell-start') %>
+
+<form class="filter-bar" method="GET" action="/admin/api-keys">
+  <div class="filter-bar-row">
+    <input class="input input-compact input-grow" name="user" value="<%= filters.user || '' %>" placeholder="Owner">
+    <select class="input input-compact" name="status">
+      <option value="">All statuses</option>
+      <% ['ACTIVE','LOCKED','DISABLED'].forEach(function (s) { %>
+        <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option>
+      <% }); %>
+    </select>
+    <button class="btn btn-sm" type="submit">Apply</button>
+    <% if (filters.user || filters.status) { %>
+      <a class="btn btn-sm btn-outline" href="/admin/api-keys">Clear</a>
+    <% } %>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-body flush">
+    <% if (items.length === 0) { %><div class="empty"><p>No API keys found.</p></div>
+    <% } else { %>
+    <div class="table-scroll"><table class="data-table">
+      <thead>
+        <tr>
+          <th>Name</th><th>Prefix</th><th>User</th><th>Status</th>
+          <th>Created</th><th>Last used</th><th>Expires</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% items.forEach(function (k) { %>
+          <tr>
+            <td><strong><%= k.name %></strong></td>
+            <td><code><%= k.keyPrefix %>••••</code></td>
+            <td><a href="/admin/users/<%= k.user.id %>"><%= k.user.name %></a><br><small><%= k.user.email %></small></td>
+            <td><span class="badge badge-<%= badgeClass(k.status) %>"><%= k.status %></span></td>
+            <td><%= formatDate(k.createdAt) %></td>
+            <td><%= formatDate(k.lastUsedAt) %></td>
+            <td><%= formatDate(k.expiresAt) %></td>
+            <td>
+              <div class="table-actions">
+                <% if (k.status !== 'ACTIVE') { %>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline"
+                    data-open-modal="confirmActionModal"
+                    data-action="/admin/api-keys/<%= k.id %>/enable"
+                    data-title="Enable API key"
+                    data-message="Enable “<%= k.name %>” for <%= k.user.name %>?"
+                    data-submit="Enable"
+                  >Enable</button>
+                <% } %>
+                <% if (k.status === 'ACTIVE') { %>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline"
+                    data-open-modal="confirmActionModal"
+                    data-action="/admin/api-keys/<%= k.id %>/lock"
+                    data-title="Lock API key"
+                    data-message="Lock “<%= k.name %>”? Requests with this key will be rejected until unlocked."
+                    data-submit="Lock"
+                    data-danger="1"
+                  >Lock</button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost-danger"
+                    data-open-modal="confirmActionModal"
+                    data-action="/admin/api-keys/<%= k.id %>/disable"
+                    data-title="Disable API key"
+                    data-message="Disable “<%= k.name %>” permanently from Active status?"
+                    data-submit="Disable"
+                    data-danger="1"
+                  >Disable</button>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+    <% } %>
+  </div>
+</div>
+<%- include('../../partials/pagination') %>
+<%- include('../../partials/app-shell-end') %>

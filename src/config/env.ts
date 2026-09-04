@@ -1,0 +1,37 @@
+import { z } from 'zod';
+
+// My application expects these variables, and they must follow these rules
+// we can say its rule or blue print for our environment variables
+// every variable from process.env is treated as a string
+const envSchema = z.object({
+  // coerce tells Zod:
+  // Convert the value to a number first, then validate it.
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().default(3000), 
+  
+
+  MYSQL_HOST: z.string().default('localhost'),
+  MYSQL_PORT: z.coerce.number().default(3306),
+  MYSQL_USER: z.string().default('root'),
+  MYSQL_PASSWORD: z.string().min(1),
+  MYSQL_NAME: z.string().default('verify_payment'),
+
+  DATABASE_URL: z.string().optional(),
+
+  JWT_SECRET: z.string().min(32),
+  JWT_EXPIRES_IN: z.string().default('7d'),
+
+  DEFAULT_CREDITS: z.coerce.number().default(1000),
+  RATE_LIMIT_MAX: z.coerce.number().default(100),
+});
+
+const config = envSchema.parse(process.env);
+
+const databaseUrl =
+  config.DATABASE_URL ||
+  `mysql://${config.MYSQL_USER}:${encodeURIComponent(config.MYSQL_PASSWORD)}@${config.MYSQL_HOST}:${config.MYSQL_PORT}/${config.MYSQL_NAME}`;
+
+export const env = {
+  ...config,
+  DATABASE_URL: databaseUrl, // add or replace the DATABASE_URL property with the constructed URL
+};

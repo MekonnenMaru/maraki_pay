@@ -1,0 +1,76 @@
+<%- include('../partials/app-shell-start') %>
+
+<div class="split-grid">
+  <div class="panel">
+    <div class="panel-head"><h2>Transaction details</h2></div>
+    <div class="panel-body">
+      <form method="POST" action="/app/verify">
+        <div class="form-group">
+          <label>Provider</label>
+          <select name="provider" class="input" required>
+            <% providers.forEach(function (p) { %>
+              <option value="<%= p.code %>"><%= p.name %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Transaction / reference ID</label>
+          <input type="text" name="reference" class="input" placeholder="e.g. FT1234567890 or DF79O7F16B" required>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-ghost verify-more-toggle" id="verifyMoreToggle" aria-expanded="false">
+          More options
+        </button>
+
+        <div class="verify-more-options" id="verifyMoreOptions">
+          <div class="form-group">
+            <label>Expected amount <span class="muted">(optional)</span></label>
+            <input type="number" name="amount" class="input" step="0.01" placeholder="500.00">
+          </div>
+          <div class="form-group">
+            <label>Expected sender <span class="muted">(optional)</span></label>
+            <input type="text" name="sender" class="input" placeholder="Payer name or phone">
+          </div>
+          <div class="form-group">
+            <label>Expected receiver <span class="muted">(optional)</span></label>
+            <input type="text" name="receiver" class="input" placeholder="Account or phone number">
+          </div>
+        </div>
+
+        <button type="submit" class="btn">Run verification</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Result</h2></div>
+    <div class="panel-body">
+      <% if (!result && !error) { %>
+        <div class="empty"><p>Submit a reference to see the live API result.</p></div>
+      <% } else if (result && result.verified) { %>
+        <div class="alert alert-ok">Verified</div>
+        <dl class="meta-list">
+          <div><dt>Provider</dt><dd><%= result.providerName || result.provider %></dd></div>
+          <div><dt>Reference</dt><dd><%= result.reference %></dd></div>
+          <div><dt>Amount</dt><dd><%= result.amount != null ? result.amount + ' ' + result.currency : '—' %></dd></div>
+          <div><dt>Currency</dt><dd><%= result.currency %></dd></div>
+          <div><dt>Sender</dt><dd><%= result.sender || '—' %></dd></div>
+          <div><dt>Receiver</dt><dd><%= result.receiver || '—' %></dd></div>
+          <div><dt>Transaction date</dt><dd><%= result.transactionDate ? formatDate(result.transactionDate) : '—' %></dd></div>
+          <div><dt>Risk score</dt><dd><%= result.riskScore == null ? '—' : result.riskScore %></dd></div>
+          <div><dt>Risk flags</dt><dd><%= (result.riskFlags && result.riskFlags.length) ? result.riskFlags.join(', ') : 'None' %></dd></div>
+          <div><dt>Request ID</dt><dd><code><%= result.requestId %></code></dd></div>
+        </dl>
+      <% } else { %>
+        <div class="alert alert-err"><%= (result && result.status) || 'FAILED' %></div>
+        <dl class="meta-list">
+          <div><dt>Error code</dt><dd><%= (result && result.errorCode) || 'VERIFICATION_FAILED' %></dd></div>
+          <div><dt>Error message</dt><dd><%= (result && result.errorMessage) || error || 'Verification failed' %></dd></div>
+          <% if (result && result.provider) { %><div><dt>Provider</dt><dd><%= result.provider %></dd></div><% } %>
+          <% if (result && result.reference) { %><div><dt>Reference</dt><dd><%= result.reference %></dd></div><% } %>
+        </dl>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/app-shell-end') %>
