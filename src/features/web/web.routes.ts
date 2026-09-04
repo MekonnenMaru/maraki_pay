@@ -1,0 +1,92 @@
+import { Router } from 'express';
+import { optionalAuth, requireWebAuth, requireWebAdmin } from '../auth/auth.middleware';
+import adminRoutes from '../admin/admin.routes';
+import {
+  home,
+  loginPage,
+  registerPage,
+  loginAction,
+  registerAction,
+  logoutAction,
+  dashboard,
+  verificationsPage,
+  verificationDetailPage,
+  deleteVerificationAction,
+  usagePage,
+  creditsRedirect,
+  purchaseCreditsAction,
+  radarPage,
+  radarAction,
+  profileAction,
+  passwordAction,
+  accountPage,
+  accountAction,
+  subscriptionPage,
+  paymentsListRedirect,
+  changePlanAction,
+  verifyPage,
+  verifyAction,
+  apiKeysPage,
+  createApiKeyAction,
+  generateApiKeyAction,
+  lockApiKeyAction,
+  enableApiKeyAction,
+  disableApiKeyAction,
+  deleteApiKeyAction,
+  docsPage,
+  pricingPage,
+  checkoutPlanPage,
+  checkoutPackPage,
+  paymentDetailPage,
+  submitPaymentAction,
+  cancelPaymentAction,
+} from './web.controller';
+
+const router = Router();
+
+router.use(optionalAuth);
+
+router.get('/', home);
+router.get('/login', loginPage);
+router.get('/register', registerPage);
+router.post('/login', loginAction);
+router.post('/register', registerAction);
+router.get('/logout', logoutAction);
+router.get('/docs', docsPage);
+router.get('/pricing', pricingPage);
+
+router.use('/admin', requireWebAdmin, adminRoutes);
+
+router.get('/dashboard', requireWebAuth, dashboard);
+router.get('/verifications', requireWebAuth, verificationsPage);
+router.get('/verifications/:id', requireWebAuth, verificationDetailPage);
+router.post('/verifications/:id/delete', requireWebAuth, deleteVerificationAction);
+router.get('/usage', requireWebAuth, usagePage);
+router.get('/credits', requireWebAuth, creditsRedirect);
+router.post('/credits/purchase', requireWebAuth, purchaseCreditsAction);
+router.get('/subscription', requireWebAuth, subscriptionPage);
+router.post('/subscription/plan', requireWebAuth, changePlanAction);
+router.get('/checkout/plan/:code', requireWebAuth, checkoutPlanPage);
+router.get('/checkout/pack/:id', requireWebAuth, checkoutPackPage);
+router.get('/payments', requireWebAuth, paymentsListRedirect);
+router.get('/payments/:id', requireWebAuth, paymentDetailPage);
+router.post('/payments/:id/submit', requireWebAuth, submitPaymentAction);
+router.post('/payments/:id/cancel', requireWebAuth, cancelPaymentAction);
+router.get('/radar', requireWebAuth, radarPage);
+router.post('/radar', requireWebAuth, radarAction);
+router.post('/profile', requireWebAuth, profileAction);
+router.post('/profile/password', requireWebAuth, passwordAction);
+router.get('/account', requireWebAuth, accountPage);
+router.post('/account', requireWebAuth, accountAction);
+router.post('/account/plan', requireWebAuth, changePlanAction);
+router.get('/verify', requireWebAuth, verifyPage);
+router.post('/app/verify', requireWebAuth, verifyAction);
+router.get('/api-keys', requireWebAuth, apiKeysPage);
+router.post('/api-keys/generate', requireWebAuth, generateApiKeyAction);
+router.post('/api-keys', requireWebAuth, createApiKeyAction);
+router.post('/api-keys/:id/lock', requireWebAuth, lockApiKeyAction);
+router.post('/api-keys/:id/enable', requireWebAuth, enableApiKeyAction);
+router.post('/api-keys/:id/disable', requireWebAuth, disableApiKeyAction);
+router.post('/api-keys/:id/delete', requireWebAuth, deleteApiKeyAction);
+
+export default router;

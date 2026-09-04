@@ -1,0 +1,290 @@
+<%- include('../../partials/app-shell-start') %>
+
+<div class="split-grid">
+  <div class="panel">
+    <div class="panel-head"><h2>Platform</h2></div>
+    <div class="panel-body">
+      <dl class="meta-list">
+        <div><dt>Environment</dt><dd><%= envInfo.nodeEnv %></dd></div>
+        <div><dt>Port</dt><dd><%= envInfo.port %></dd></div>
+        <div><dt>New user credits</dt><dd><%= formatNumber(envInfo.signupCredits) %> (from default plan)</dd></div>
+        <div><dt>JWT expiry</dt><dd><%= envInfo.jwtExpiresIn %></dd></div>
+        <div><dt>Rate limit</dt><dd><%= envInfo.rateLimitMax %> req / window</dd></div>
+      </dl>
+      <p class="muted" style="margin-top:1rem">Secrets (JWT, database password, provider credentials) are never shown here.</p>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Your admin account</h2></div>
+    <div class="panel-body">
+      <dl class="meta-list">
+        <div><dt>Name</dt><dd><%= profile.name %></dd></div>
+        <div><dt>Email</dt><dd><%= profile.email %></dd></div>
+        <div><dt>Role</dt><dd>ADMIN</dd></div>
+      </dl>
+    </div>
+  </div>
+</div>
+
+<%
+  const activeTab = typeof tab === 'string' && tab ? tab : 'plans';
+%>
+
+<div class="tabs">
+  <button type="button" class="tab-btn <%= activeTab === 'plans' ? 'active' : '' %>" data-tab="plans">Subscription plans</button>
+  <button type="button" class="tab-btn <%= activeTab === 'packs' ? 'active' : '' %>" data-tab="packs">Credit packs</button>
+</div>
+
+<div class="tab-panel <%= activeTab === 'plans' ? 'active' : '' %>" data-tab-panel="plans">
+<div class="panel">
+  <div class="panel-head">
+    <h2>Subscription plans</h2>
+    <button type="button" class="btn btn-sm" data-open-modal="planFormModal" data-mode="create">Add plan</button>
+  </div>
+  <div class="panel-body flush">
+    <% if (plans.length === 0) { %>
+      <div class="empty"><p>No plans yet. Add one to get started.</p></div>
+    <% } else { %>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Monthly limit</th>
+              <th>Price</th>
+              <th>Sort</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% plans.forEach(function (p) { %>
+              <tr>
+                <td><code><%= p.code %></code></td>
+                <td><strong><%= p.label %></strong></td>
+                <td><%= formatNumber(p.monthlyLimit) %></td>
+                <td><%= formatPlanPrice(p.priceEtb) %></td>
+                <td><%= p.sortOrder %></td>
+                <td>
+                  <% if (p.isDefault) { %><span class="badge badge-ok">Default</span><% } %>
+                  <span class="badge badge-<%= p.isActive ? 'ok' : 'off' %>"><%= p.isActive ? 'Active' : 'Inactive' %></span>
+                </td>
+                <td>
+                  <div class="table-actions">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline"
+                      data-open-modal="planFormModal"
+                      data-mode="edit"
+                      data-id="<%= p.id %>"
+                      data-code="<%= p.code %>"
+                      data-label="<%= p.label %>"
+                      data-monthly-limit="<%= p.monthlyLimit %>"
+                      data-price-etb="<%= p.priceEtb %>"
+                      data-sort-order="<%= p.sortOrder %>"
+                      data-active="<%= p.isActive ? '1' : '0' %>"
+                      data-default="<%= p.isDefault ? '1' : '0' %>"
+                    >Edit</button>
+                    <% if (!p.isDefault) { %>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost-danger"
+                        data-open-modal="planDeleteModal"
+                        data-id="<%= p.id %>"
+                        data-label="<%= p.label %>"
+                        data-code="<%= p.code %>"
+                      >Delete</button>
+                    <% } else { %>
+                      <span class="muted" style="font-size:0.75rem">Protected</span>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+</div>
+
+<div class="tab-panel <%= activeTab === 'packs' ? 'active' : '' %>" data-tab-panel="packs">
+<div class="panel">
+  <div class="panel-head">
+    <h2>Credit packs</h2>
+    <button type="button" class="btn btn-sm" data-open-modal="packFormModal" data-mode="create">Add pack</button>
+  </div>
+  <div class="panel-body flush">
+    <% if (packs.length === 0) { %>
+      <div class="empty"><p>No credit packs yet.</p></div>
+    <% } else { %>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Credits</th>
+              <th>Price</th>
+              <th>Sort</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% packs.forEach(function (pack) { %>
+              <tr>
+                <td><strong><%= pack.label %></strong></td>
+                <td><%= formatNumber(pack.credits) %></td>
+                <td><%= formatNumber(pack.priceEtb) %> ETB</td>
+                <td><%= pack.sortOrder %></td>
+                <td><span class="badge badge-<%= pack.isActive ? 'ok' : 'off' %>"><%= pack.isActive ? 'Active' : 'Inactive' %></span></td>
+                <td>
+                  <div class="table-actions">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline"
+                      data-open-modal="packFormModal"
+                      data-mode="edit"
+                      data-id="<%= pack.id %>"
+                      data-label="<%= pack.label %>"
+                      data-credits="<%= pack.credits %>"
+                      data-price-etb="<%= pack.priceEtb %>"
+                      data-sort-order="<%= pack.sortOrder %>"
+                      data-active="<%= pack.isActive ? '1' : '0' %>"
+                    >Edit</button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-ghost-danger"
+                      data-open-modal="packDeleteModal"
+                      data-id="<%= pack.id %>"
+                      data-label="<%= pack.label %>"
+                    >Delete</button>
+                  </div>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+</div>
+
+<%# —— Plan create / edit modal —— %>
+<div class="modal-bg" id="planFormModal">
+  <div class="modal-box modal-box-md">
+    <div class="modal-head">
+      <h3 id="planFormTitle">Add plan</h3>
+      <button type="button" class="modal-close" data-close-modal="planFormModal" aria-label="Close">&times;</button>
+    </div>
+    <form method="POST" action="/admin/settings/plans" id="planForm">
+      <div class="form-group" id="planCodeGroup">
+        <label>Code</label>
+        <input class="input" name="code" id="planCode" placeholder="ENTERPRISE" required>
+        <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">Used as the plan id for subscribers. Cannot change after create.</p>
+      </div>
+      <div class="form-group">
+        <label>Name</label>
+        <input class="input" name="label" id="planLabel" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Monthly limit</label>
+          <input class="input" type="number" name="monthlyLimit" id="planMonthlyLimit" min="1" required>
+        </div>
+        <div class="form-group">
+          <label>Price (ETB)</label>
+          <input class="input" type="number" name="priceEtb" id="planPriceEtb" min="0" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Sort order</label>
+        <input class="input" type="number" name="sortOrder" id="planSortOrder" value="0">
+      </div>
+      <div class="form-group catalog-flags">
+        <label class="check-row"><input type="checkbox" name="isActive" id="planIsActive" value="true" checked> Active</label>
+        <label class="check-row"><input type="checkbox" name="isDefault" id="planIsDefault" value="true"> Default for new users</label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="submit" id="planFormSubmit">Add plan</button>
+        <button class="btn btn-outline" type="button" data-close-modal="planFormModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%# —— Plan delete modal —— %>
+<div class="modal-bg" id="planDeleteModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Delete plan</h3>
+      <button type="button" class="modal-close" data-close-modal="planDeleteModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Permanently delete <strong id="planDeleteName"></strong>? Prefer deactivating if users may still reference it.</p>
+    <form method="POST" action="#" id="planDeleteForm">
+      <div class="modal-actions">
+        <button class="btn btn-danger" type="submit">Delete permanently</button>
+        <button class="btn btn-outline" type="button" data-close-modal="planDeleteModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%# —— Pack create / edit modal —— %>
+<div class="modal-bg" id="packFormModal">
+  <div class="modal-box modal-box-md">
+    <div class="modal-head">
+      <h3 id="packFormTitle">Add pack</h3>
+      <button type="button" class="modal-close" data-close-modal="packFormModal" aria-label="Close">&times;</button>
+    </div>
+    <form method="POST" action="/admin/settings/packs" id="packForm">
+      <div class="form-group">
+        <label>Label</label>
+        <input class="input" name="label" id="packLabel" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Credits</label>
+          <input class="input" type="number" name="credits" id="packCredits" min="1" required>
+        </div>
+        <div class="form-group">
+          <label>Price (ETB)</label>
+          <input class="input" type="number" name="priceEtb" id="packPriceEtb" min="0" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Sort order</label>
+        <input class="input" type="number" name="sortOrder" id="packSortOrder" value="0">
+      </div>
+      <div class="form-group">
+        <label class="check-row"><input type="checkbox" name="isActive" id="packIsActive" value="true" checked> Active</label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="submit" id="packFormSubmit">Add pack</button>
+        <button class="btn btn-outline" type="button" data-close-modal="packFormModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%# —— Pack delete modal —— %>
+<div class="modal-bg" id="packDeleteModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Delete pack</h3>
+      <button type="button" class="modal-close" data-close-modal="packDeleteModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Permanently delete <strong id="packDeleteName"></strong>? Prefer turning it inactive to hide it from subscribers.</p>
+    <form method="POST" action="#" id="packDeleteForm">
+      <div class="modal-actions">
+        <button class="btn btn-danger" type="submit">Delete permanently</button>
+        <button class="btn btn-outline" type="button" data-close-modal="packDeleteModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('../../partials/app-shell-end') %>

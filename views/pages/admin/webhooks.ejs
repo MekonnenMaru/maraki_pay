@@ -1,0 +1,35 @@
+<%- include('../../partials/app-shell-start') %>
+
+<div class="panel">
+  <div class="panel-body flush">
+    <% if (items.length === 0) { %>
+      <div class="empty">
+        <p>No webhook events have been received yet.</p>
+        <p class="muted">Provider callbacks will appear here with signature and processing status.</p>
+      </div>
+    <% } else { %>
+    <div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Provider</th><th>Event ID</th><th>Type</th><th>Signature</th><th>Processed</th><th>Received</th><th>Actions</th></tr></thead>
+      <tbody>
+        <% items.forEach(function (row) { %>
+          <tr>
+            <td><%= row.provider.name %></td>
+            <td><code><%= row.eventId %></code></td>
+            <td><%= row.eventType || '—' %></td>
+            <td><span class="badge badge-<%= row.signatureValid ? 'ok' : 'off' %>"><%= row.signatureValid ? 'Valid' : 'Invalid' %></span></td>
+            <td><span class="badge badge-<%= row.processed ? 'ok' : 'warn' %>"><%= row.processed ? 'Processed' : 'Pending' %></span></td>
+            <td><%= formatDate(row.receivedAt) %></td>
+            <td>
+              <div class="table-actions">
+                <a class="btn btn-sm btn-outline" href="/admin/webhooks/<%= row.id %>">View</a>
+              </div>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+    <% } %>
+  </div>
+</div>
+<%- include('../../partials/pagination') %>
+<%- include('../../partials/app-shell-end') %>

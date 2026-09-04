@@ -1,0 +1,29 @@
+<%- include('../../partials/app-shell-start') %>
+
+<div class="toolbar">
+  <a class="btn btn-sm btn-outline" href="/admin/webhooks">← All webhooks</a>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Event</h2></div>
+  <div class="panel-body">
+    <dl class="meta-list">
+      <div><dt>Provider</dt><dd><%= event.provider.name %></dd></div>
+      <div><dt>Event ID</dt><dd><code><%= event.eventId %></code></dd></div>
+      <div><dt>Type</dt><dd><%= event.eventType || '—' %></dd></div>
+      <div><dt>Signature</dt><dd><%= event.signatureValid ? 'Valid' : 'Invalid' %></dd></div>
+      <div><dt>Processed</dt><dd><%= event.processed ? 'Yes' : 'No' %></dd></div>
+      <div><dt>Received</dt><dd><%= formatDate(event.receivedAt) %></dd></div>
+      <div><dt>Processed at</dt><dd><%= formatDate(event.processedAt) %></dd></div>
+      <div><dt>Error</dt><dd><%= event.errorMessage || '—' %></dd></div>
+    </dl>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Payload</h2></div>
+  <div class="panel-body">
+    <pre class="code"><%= JSON.stringify(event.payload, null, 2) %></pre>
+  </div>
+</div>
+<%- include('../../partials/app-shell-end') %>

@@ -1,0 +1,210 @@
+<%- include('../partials/landing-header') %>
+
+<div class="docs-shell">
+  <aside class="docs-sidebar" aria-label="Documentation menu">
+    <p class="docs-sidebar-title">Documentation</p>
+
+    <p class="docs-nav-group">Start</p>
+    <a href="#overview" class="docs-nav-link is-active">Overview</a>
+    <a href="#getting-started" class="docs-nav-link">Getting started</a>
+    <a href="#authentication" class="docs-nav-link">Authentication</a>
+
+    <p class="docs-nav-group">Verification</p>
+    <a href="#verify" class="docs-nav-link">Single verify</a>
+    <a href="#shortcuts" class="docs-nav-link">Provider shortcuts</a>
+
+    <p class="docs-nav-group">Reference</p>
+    <a href="#providers" class="docs-nav-link">Providers</a>
+    <a href="#conventions" class="docs-nav-link">API conventions</a>
+    <a href="/pricing" class="docs-nav-link">Pricing</a>
+    <a href="/api-docs" class="docs-nav-link">Swagger UI</a>
+  </aside>
+
+  <div class="docs-content">
+    <header class="docs-hero" id="overview">
+      <p class="docs-eyebrow">Maraki Pay API</p>
+      <h1>Add Ethiopian payment verification to your app.</h1>
+      <p class="docs-lead">
+        Get an API key, verify bank and wallet receipts from your server, and ship with risk flags,
+        usage quotas, and a normalized JSON response for every provider.
+      </p>
+    </header>
+
+    <section class="docs-section" id="getting-started">
+      <h2>Implementation path</h2>
+      <ol class="docs-steps">
+        <li>
+          <span class="docs-step-num">01</span>
+          <div>
+            <h3>Create an API key</h3>
+            <p>Register, open <a href="<%= user ? '/api-keys' : '/register' %>"><%= user ? 'API Keys' : 'your account' %></a>, create a key, and store it in your server environment.</p>
+          </div>
+        </li>
+        <li>
+          <span class="docs-step-num">02</span>
+          <div>
+            <h3>Make one verification</h3>
+            <p>POST a provider code and payment reference to <code>/api/v1/verify</code> and handle the normalized result.</p>
+          </div>
+        </li>
+        <li>
+          <span class="docs-step-num">03</span>
+          <div>
+            <h3>Wire your workflow</h3>
+            <p>Use the universal endpoint, provider shortcuts for Bingo-style clients, or explore live calls in Swagger.</p>
+          </div>
+        </li>
+        <li>
+          <span class="docs-step-num">04</span>
+          <div>
+            <h3>Prepare for production</h3>
+            <p>Check HTTP status and JSON body, respect rate limits and credits, and use Radar guardrails to pause runaway usage.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="docs-section">
+      <h2>Choose a workflow</h2>
+      <div class="docs-workflows">
+        <a class="docs-workflow" href="#verify">
+          <strong>Verify payments</strong>
+          <span>Send a reference to the universal route or a provider-specific shortcut.</span>
+          <em>Read guide →</em>
+        </a>
+        <a class="docs-workflow" href="#authentication">
+          <strong>Authenticate requests</strong>
+          <span>Use <code>x-api-key</code> or a JWT from login for dashboard-linked calls.</span>
+          <em>Read guide →</em>
+        </a>
+        <a class="docs-workflow" href="/api-docs">
+          <strong>Try it live</strong>
+          <span>Open Swagger UI and exercise every public endpoint against this host.</span>
+          <em>Open Swagger →</em>
+        </a>
+        <a class="docs-workflow" href="#providers">
+          <strong>Pick a provider</strong>
+          <span>CBE, Telebirr, Dashen, BOA, Awash, CBE Birr, M-Pesa, and more.</span>
+          <em>See list →</em>
+        </a>
+      </div>
+    </section>
+
+    <section class="docs-section" id="authentication">
+      <h2>Authentication</h2>
+      <p>Send your API key through <code>x-api-key</code>, or a JWT bearer token from <code>POST /api/v1/auth/login</code>.</p>
+      <pre class="landing-code"><code>x-api-key: mp_your_key_here
+
+Authorization: Bearer YOUR_JWT</code></pre>
+      <p class="docs-note">The raw key secret is shown only once when created. Rotate compromised keys from the dashboard.</p>
+    </section>
+
+    <section class="docs-section" id="verify">
+      <h2>Single verification</h2>
+      <p>
+        <code>POST <%= host %>/api/v1/verify</code>
+        · also available at <code>/api/verify</code>
+      </p>
+      <p class="docs-label">Request</p>
+      <pre class="landing-code"><code>{
+  "provider": "<%= providers[0] ? providers[0].code : 'CBE' %>",
+  "reference": "FT1234567890",
+  "amount": 1500,
+  "receiver": "optional"
+}</code></pre>
+      <p class="docs-label">Success response</p>
+      <pre class="landing-code"><code>{
+  "success": true,
+  "data": {
+    "verified": true,
+    "status": "VERIFIED",
+    "provider": "CBE",
+    "reference": "FT1234567890",
+    "amount": 1500,
+    "currency": "ETB",
+    "riskScore": 0,
+    "riskFlags": []
+  }
+}</code></pre>
+    </section>
+
+    <section class="docs-section" id="shortcuts">
+      <h2>Provider shortcuts</h2>
+      <p>Bingo-compatible routes accept <code>x-api-key</code> and a JSON body with <code>reference</code>.</p>
+      <pre class="landing-code"><code>POST <%= host %>/verify
+POST <%= host %>/verify-cbe
+POST <%= host %>/verify-telebirr
+POST <%= host %>/verify-dashen
+POST <%= host %>/verify-abyssinia
+POST <%= host %>/verify-cbebirr
+POST <%= host %>/verify-mpesa</code></pre>
+    </section>
+
+    <section class="docs-section" id="providers">
+      <h2>Providers</h2>
+      <p>Active providers on this deployment:</p>
+      <div class="table-scroll">
+        <table class="data-table landing-docs-table">
+          <thead><tr><th>Code</th><th>Name</th></tr></thead>
+          <tbody>
+            <% providers.forEach(function (p) { %>
+              <tr><td><code><%= p.code %></code></td><td><%= p.name %></td></tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="docs-section" id="conventions">
+      <h2>API conventions</h2>
+      <p>
+        Examples use this host: <code><%= host %></code>.
+        Point clients at your production origin when you deploy.
+      </p>
+      <ul class="docs-bullets">
+        <li>Send the API key with <code>x-api-key</code>.</li>
+        <li>JSON routes expect <code>Content-Type: application/json</code>.</li>
+        <li>Inspect both the HTTP status and the JSON body — some provider failures return a structured error payload.</li>
+        <li>Credits and plan limits apply per account; Radar can pause verifications when self-set caps are hit.</li>
+      </ul>
+      <div class="docs-cta-row">
+        <a href="/api-docs" class="btn">Open Swagger UI</a>
+        <% if (!user) { %>
+          <a href="/register" class="btn btn-outline">Create free account</a>
+        <% } else { %>
+          <a href="/api-keys" class="btn btn-outline">Manage API keys</a>
+        <% } %>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var links = document.querySelectorAll('.docs-nav-link[href^="#"]');
+  if (!links.length) return;
+  var sections = [];
+  links.forEach(function (link) {
+    var id = link.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ id: id, el: el, link: link });
+  });
+  function setActive(id) {
+    links.forEach(function (l) {
+      l.classList.toggle('is-active', l.getAttribute('href') === '#' + id);
+    });
+  }
+  function onScroll() {
+    var y = window.scrollY + 120;
+    var current = sections[0] && sections[0].id;
+    sections.forEach(function (s) {
+      if (s.el.offsetTop <= y) current = s.id;
+    });
+    if (current) setActive(current);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+
+<%- include('../partials/landing-footer') %>

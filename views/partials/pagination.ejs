@@ -1,0 +1,15 @@
+<% if (typeof pagination !== 'undefined' && pagination && pagination.pages > 1) { %>
+  <nav class="pagination">
+    <% if (pagination.page > 1) { %>
+      <a class="btn btn-sm btn-outline" href="<%= qs(typeof filters !== 'undefined' ? filters : {}, { page: pagination.page - 1 }) %>">Previous</a>
+    <% } else { %>
+      <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Previous</span>
+    <% } %>
+    <span class="pagination-meta">Page <%= pagination.page %> of <%= pagination.pages %> · <%= formatNumber(pagination.total) %> records</span>
+    <% if (pagination.page < pagination.pages) { %>
+      <a class="btn btn-sm btn-outline" href="<%= qs(typeof filters !== 'undefined' ? filters : {}, { page: pagination.page + 1 }) %>">Next</a>
+    <% } else { %>
+      <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Next</span>
+    <% } %>
+  </nav>
+<% } %>

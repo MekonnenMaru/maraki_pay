@@ -1,0 +1,108 @@
+<%- include('../../partials/app-shell-start') %>
+
+<%
+  const hasMore = !!(filters.from || filters.to);
+  const hasAny = !!(filters.user || filters.type || hasMore);
+%>
+<form class="filter-bar" method="GET" action="/admin/credits">
+  <div class="filter-bar-row">
+    <input class="input input-compact input-grow" name="user" value="<%= filters.user || '' %>" placeholder="User">
+    <select class="input input-compact" name="type">
+      <option value="">All types</option>
+      <% ['PURCHASE','VERIFICATION','REFUND','BONUS','ADJUSTMENT'].forEach(function (t) { %>
+        <option value="<%= t %>" <%= filters.type === t ? 'selected' : '' %>><%= t %></option>
+      <% }); %>
+    </select>
+    <button class="btn btn-sm" type="submit">Apply</button>
+    <button type="button" class="btn btn-sm btn-ghost" id="filterMoreToggle" aria-expanded="<%= hasMore ? 'true' : 'false' %>">
+      <%= hasMore ? 'Less' : 'More' %>
+    </button>
+    <% if (hasAny) { %><a class="btn btn-sm btn-outline" href="/admin/credits">Clear</a><% } %>
+  </div>
+  <div class="filter-bar-more <%= hasMore ? 'open' : '' %>" id="filterMore">
+    <input class="input input-compact input-date" type="date" name="from" value="<%= filters.from || '' %>" title="From">
+    <input class="input input-compact input-date" type="date" name="to" value="<%= filters.to || '' %>" title="To">
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Credit ledger</h2>
+    <button type="button" class="btn btn-sm" data-open-modal="creditAdjustModal">Adjust credits</button>
+  </div>
+  <div class="panel-body flush">
+    <% if (items.length === 0) { %><div class="empty"><p>No credit transactions.</p></div>
+    <% } else { %>
+    <div class="table-scroll"><table class="data-table">
+      <thead><tr><th>User</th><th>Type</th><th>Amount</th><th>Before</th><th>After</th><th>Description</th><th>Verification</th><th>Date</th></tr></thead>
+      <tbody>
+        <% items.forEach(function (row) { %>
+          <tr>
+            <td><a href="/admin/users/<%= row.user.id %>"><%= row.user.name %></a><br><small><%= row.user.email %></small></td>
+            <td><span class="badge badge-<%= badgeClass(row.type) %>"><%= row.type %></span></td>
+            <td><strong><%= row.amount > 0 ? '+' : '' %><%= row.amount %></strong></td>
+            <td><%= row.balanceBefore %></td>
+            <td><%= row.balanceAfter %></td>
+            <td><%= row.description || '—' %></td>
+            <td><%= row.verification ? row.verification.reference : '—' %></td>
+            <td><%= formatDate(row.createdAt) %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+    <% } %>
+  </div>
+</div>
+
+<div class="modal-bg" id="creditAdjustModal">
+  <div class="modal-box modal-box-md">
+    <div class="modal-head">
+      <h3>Adjust credits</h3>
+      <button type="button" class="modal-close" data-close-modal="creditAdjustModal" aria-label="Close">&times;</button>
+    </div>
+    <form method="POST" action="/admin/credits">
+      <div class="form-group">
+        <label>User</label>
+        <select class="input" name="userId" required>
+          <option value="">Select user</option>
+          <% users.forEach(function (u) { %>
+            <option value="<%= u.id %>"><%= u.name %> — <%= u.email %> (<%= u.credits %>)</option>
+          <% }); %>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Direction</label>
+          <select class="input" name="direction">
+            <option value="add">Add</option>
+            <option value="remove">Remove</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Amount</label>
+          <input class="input" type="number" name="amount" min="1" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Type</label>
+        <select class="input" name="type">
+          <option value="BONUS">Bonus</option>
+          <option value="PURCHASE">Purchase</option>
+          <option value="REFUND">Refund</option>
+          <option value="ADJUSTMENT">Adjustment</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <input class="input" type="text" name="description" required>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="submit">Apply change</button>
+        <button class="btn btn-outline" type="button" data-close-modal="creditAdjustModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('../../partials/pagination') %>
+<%- include('../../partials/app-shell-end') %>

@@ -1,0 +1,6 @@
+<% if (typeof message !== 'undefined' && message) { %>
+  <div class="alert alert-ok" data-toast="ok"><%= message %></div>
+<% } %>
+<% if (typeof error !== 'undefined' && error) { %>
+  <div class="alert alert-err" data-toast="err"><%= error %></div>
+<% } %>

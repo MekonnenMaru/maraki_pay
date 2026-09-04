@@ -1,0 +1,109 @@
+<%
+  const basePath = typeof listBasePath !== 'undefined' ? listBasePath : '/verifications';
+  const showUserCol = !!showUserColumn;
+  const canDelete = typeof canDeleteLogs !== 'undefined' ? canDeleteLogs : true;
+  const showNew = !!showNewVerify;
+  const hasMore =
+    !!(filters.requestId || filters.from || filters.to || (showUserCol && filters.user));
+  const hasAny =
+    !!(filters.reference || filters.provider || filters.status || hasMore);
+%>
+
+<form class="filter-bar" method="GET" action="<%= basePath %>">
+  <div class="filter-bar-row">
+    <input class="input input-compact input-ref" name="reference" value="<%= filters.reference || '' %>" placeholder="Reference">
+    <select class="input input-compact input-provider" name="provider" title="Provider">
+      <option value="">Provider</option>
+      <% providers.forEach(function (p) { %>
+        <option value="<%= p.code %>" <%= filters.provider === p.code ? 'selected' : '' %> title="<%= p.name %>"><%= p.code %></option>
+      <% }); %>
+    </select>
+    <select class="input input-compact input-status" name="status" title="Status">
+      <option value="">Status</option>
+      <% ['PENDING','VERIFIED','FAILED','NOT_FOUND','DUPLICATE'].forEach(function (s) { %>
+        <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option>
+      <% }); %>
+    </select>
+    <button class="btn btn-sm" type="submit">Apply</button>
+    <button type="button" class="btn btn-sm btn-ghost" id="filterMoreToggle" aria-expanded="<%= hasMore ? 'true' : 'false' %>">
+      <%= hasMore ? 'Less' : 'More' %>
+    </button>
+    <% if (showNew) { %>
+      <a class="btn btn-sm" href="/verify">New verify</a>
+    <% } %>
+    <% if (hasAny) { %>
+      <a class="btn btn-sm btn-outline" href="<%= basePath %>">Clear</a>
+    <% } %>
+  </div>
+  <div class="filter-bar-more <%= hasMore ? 'open' : '' %>" id="filterMore">
+    <input class="input input-compact input-ref" name="requestId" value="<%= filters.requestId || '' %>" placeholder="Request ID">
+    <% if (showUserCol) { %>
+      <input class="input input-compact input-ref" name="user" value="<%= filters.user || '' %>" placeholder="User">
+    <% } %>
+    <input class="input input-compact input-date" type="date" name="from" value="<%= filters.from || '' %>" title="From">
+    <input class="input input-compact input-date" type="date" name="to" value="<%= filters.to || '' %>" title="To">
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-body flush">
+    <% if (items.length === 0) { %>
+      <div class="empty">
+        <p><%= showNew ? 'No verification logs yet.' : 'No verification logs match these filters.' %></p>
+        <% if (showNew) { %><a href="/verify" class="btn btn-sm">Verify a payment</a><% } %>
+      </div>
+    <% } else { %>
+    <div class="table-scroll"><table class="data-table">
+      <thead>
+        <tr>
+          <th>Reference</th>
+          <% if (showUserCol) { %><th>User</th><% } %>
+          <th>Provider</th>
+          <th>Status</th>
+          <th>Amount</th>
+          <th>Risk</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% items.forEach(function (v) { %>
+          <tr>
+            <td>
+              <strong><%= v.reference %></strong>
+              <br><small class="muted"><code><%= v.requestId.slice(0, 8) %>…</code></small>
+            </td>
+            <% if (showUserCol) { %>
+              <td><a href="/admin/users/<%= v.user.id %>"><%= v.user.name %></a></td>
+            <% } %>
+            <td><%= v.provider.name %></td>
+            <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= v.status %></span></td>
+            <td><%= v.amount != null ? v.amount + ' ' + v.currency : '—' %></td>
+            <td><%= v.riskScore == null ? '—' : v.riskScore %></td>
+            <td><%= formatDate(v.createdAt) %></td>
+            <td>
+              <div class="table-actions">
+                <a class="btn btn-sm btn-outline" href="<%= basePath %>/<%= v.id %>">View</a>
+                <% if (canDelete) { %>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost-danger"
+                    data-open-modal="confirmActionModal"
+                    data-action="<%= basePath %>/<%= v.id %>/delete"
+                    data-title="Delete verification log"
+                    data-message="Permanently delete log for “<%= v.reference %>”?"
+                    data-submit="Delete"
+                    data-danger="1"
+                    data-back="<%= basePath %>"
+                  >Delete</button>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+    <% } %>
+  </div>
+</div>
+<%- include('pagination') %>

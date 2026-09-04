@@ -1,0 +1,82 @@
+<%- include('../partials/app-shell-start') %>
+
+<div class="credit-hero">
+  <p class="lbl">Available credits</p>
+  <p class="num"><%= formatNumber(profile.credits) %> Credits Remaining</p>
+  <p class="sub">
+    <%= planLabel %> · <%= formatNumber(quota.usedThisMonth) %> of <%= formatNumber(quota.effectiveLimit) %> used this month
+    <% if (quota.topUpThisMonth > 0) { %> · includes <%= formatNumber(quota.topUpThisMonth) %> bought this month<% } %>
+  </p>
+</div>
+
+<% if (radar.verificationsPaused) { %>
+  <div class="alert alert-warn">
+    Verifications are paused in <a href="/radar">Radar</a>. Resume there to continue checking payments.
+  </div>
+<% } else if (radar.dailyHit || radar.monthlyHit) { %>
+  <div class="alert alert-warn">
+    A Radar guardrail is blocking new verifications. Adjust limits on <a href="/radar">Radar</a>.
+  </div>
+<% } else if (quota.needsTopUp) { %>
+  <div class="alert alert-warn">
+    Monthly quota or credits are exhausted.
+    <a href="/subscription?tab=credits">Buy verifications for this month</a>
+    or <a href="/subscription?tab=subscription">upgrade your plan</a>.
+  </div>
+<% } else if (radar.warning) { %>
+  <div class="alert alert-info">
+    Radar usage is nearing your warn threshold.
+    <a href="/radar">Review guardrails</a>.
+  </div>
+<% } else if (quota.remaining <= 20) { %>
+  <div class="alert alert-info">
+    Only <%= formatNumber(quota.remaining) %> verifications left this month.
+    <a href="/subscription?tab=credits">Buy a top-up pack</a> before you run out.
+  </div>
+<% } %>
+
+<div class="kpi-grid">
+  <div class="kpi"><div class="lbl">Current plan</div><div class="num" style="font-size:1.25rem"><%= planLabel %></div></div>
+  <div class="kpi"><div class="lbl">Monthly usage</div><div class="num"><%= formatNumber(quota.usedThisMonth) %></div><div class="progress-track"><div class="progress-fill" style="width:<%= quota.effectiveLimit ? Math.min(100, Math.round(quota.usedThisMonth / quota.effectiveLimit * 100)) : 0 %>%"></div></div></div>
+  <div class="kpi"><div class="lbl">Total verifications</div><div class="num"><%= formatNumber(profile._count.verifications) %></div></div>
+  <div class="kpi"><div class="lbl">Successful</div><div class="num"><%= formatNumber(stats.verified) %></div></div>
+  <div class="kpi"><div class="lbl">Failed</div><div class="num"><%= formatNumber(stats.failed) %></div></div>
+  <div class="kpi"><div class="lbl">API requests today</div><div class="num"><%= formatNumber(stats.todayRequests) %></div></div>
+</div>
+
+<div class="split-grid">
+  <div class="panel">
+    <div class="panel-head"><h2>Verification usage</h2></div>
+    <div class="panel-body"><canvas id="chartSubscriberVerifications" height="140"></canvas></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>API requests</h2></div>
+    <div class="panel-body"><canvas id="chartSubscriberUsage" height="140"></canvas></div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Recent verifications</h2><a href="/verifications" class="btn btn-sm btn-ghost">View all</a></div>
+  <div class="panel-body flush">
+    <% if (recent.length === 0) { %><div class="empty"><p>No verifications yet.</p><a href="/verify" class="btn btn-sm">Verify a payment</a></div>
+    <% } else { %>
+    <div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Reference</th><th>Provider</th><th>Status</th><th>Amount</th><th>Date</th></tr></thead>
+      <tbody>
+        <% recent.forEach(function (v) { %>
+          <tr>
+            <td><a href="/verifications/<%= v.id %>"><strong><%= v.reference %></strong></a></td>
+            <td><%= v.provider.name %></td>
+            <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= v.status %></span></td>
+            <td><%= v.amount != null ? v.amount + ' ' + v.currency : '—' %></td>
+            <td><%= formatDate(v.createdAt) %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+    <% } %>
+  </div>
+</div>
+
+<script type="application/json" id="subscriberChartData"><%- JSON.stringify(charts) %></script>
+<%- include('../partials/app-shell-end') %>

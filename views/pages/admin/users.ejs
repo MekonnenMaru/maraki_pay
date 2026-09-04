@@ -1,0 +1,79 @@
+<%- include('../../partials/app-shell-start') %>
+
+<%
+  const hasMore = !!(filters.plan);
+  const hasAny = !!(filters.q || filters.status || hasMore);
+%>
+<form class="filter-bar" method="GET" action="/admin/users">
+  <div class="filter-bar-row">
+    <input class="input input-compact input-grow" type="search" name="q" value="<%= filters.q || '' %>" placeholder="Search name or email">
+    <select class="input input-compact" name="status">
+      <option value="">All statuses</option>
+      <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Active</option>
+      <option value="suspended" <%= filters.status === 'suspended' ? 'selected' : '' %>>Suspended</option>
+    </select>
+    <button class="btn btn-sm" type="submit">Apply</button>
+    <button type="button" class="btn btn-sm btn-ghost" id="filterMoreToggle" aria-expanded="<%= hasMore ? 'true' : 'false' %>">
+      <%= hasMore ? 'Less' : 'More' %>
+    </button>
+    <% if (hasAny) { %><a class="btn btn-sm btn-outline" href="/admin/users">Clear</a><% } %>
+  </div>
+  <div class="filter-bar-more <%= hasMore ? 'open' : '' %>" id="filterMore">
+    <select class="input input-compact" name="plan">
+      <option value="">All plans</option>
+      <% plans.forEach(function (p) { %>
+        <option value="<%= p.code %>" <%= filters.plan === p.code ? 'selected' : '' %>><%= p.label %></option>
+      <% }); %>
+    </select>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-body flush">
+    <% if (items.length === 0) { %><div class="empty"><p>No users match these filters.</p></div>
+    <% } else { %>
+    <div class="table-scroll"><table class="data-table">
+      <thead>
+        <tr>
+          <th>User</th><th>Plan</th><th>Status</th><th>Credits</th><th>Monthly limit</th>
+          <th>Keys</th><th>Verifications</th><th>Created</th><th>Last activity</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% items.forEach(function (u) { %>
+          <tr>
+            <td><a href="/admin/users/<%= u.id %>"><strong><%= u.name %></strong></a><br><small><%= u.email %></small></td>
+            <td><%= planLabelFn(u.plan) %></td>
+            <td><span class="badge badge-<%= u.isActive ? 'ok' : 'off' %>"><%= u.isActive ? 'Active' : 'Suspended' %></span></td>
+            <td><%= formatNumber(u.credits) %></td>
+            <td><%= formatNumber(u.monthlyLimit) %></td>
+            <td><%= u._count.apiKeys %></td>
+            <td><%= u._count.verifications %></td>
+            <td><%= formatDate(u.createdAt) %></td>
+            <td><%= formatDate(u.lastActivity) %></td>
+            <td>
+              <div class="table-actions">
+                <a class="btn btn-sm btn-outline" href="/admin/users/<%= u.id %>">View</a>
+                <a class="btn btn-sm btn-outline" href="/admin/users/<%= u.id %>/edit">Edit</a>
+                <button
+                  type="button"
+                  class="btn btn-sm <%= u.isActive ? 'btn-ghost-danger' : 'btn-outline' %>"
+                  data-open-modal="confirmActionModal"
+                  data-action="/admin/users/<%= u.id %>/toggle"
+                  data-title="<%= u.isActive ? 'Disable user' : 'Enable user' %>"
+                  data-message="<%= u.isActive ? 'Suspend ' + u.name + '? They will not be able to verify until re-enabled.' : 'Re-activate ' + u.name + '?' %>"
+                  data-submit="<%= u.isActive ? 'Disable' : 'Enable' %>"
+                  data-danger="<%= u.isActive ? '1' : '0' %>"
+                  data-back="/admin/users"
+                ><%= u.isActive ? 'Disable' : 'Enable' %></button>
+              </div>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+    <% } %>
+  </div>
+</div>
+<%- include('../../partials/pagination') %>
+<%- include('../../partials/app-shell-end') %>

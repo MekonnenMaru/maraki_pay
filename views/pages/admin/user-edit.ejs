@@ -1,0 +1,30 @@
+<%- include('../../partials/app-shell-start') %>
+
+<div class="toolbar">
+  <a class="btn btn-sm btn-outline" href="/admin/users/<%= account.id %>">← Back to user</a>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Edit account</h2></div>
+  <div class="panel-body">
+    <form method="POST" action="/admin/users/<%= account.id %>" class="form-stack">
+      <div class="form-group">
+        <label>Name</label>
+        <input class="input" type="text" name="name" value="<%= account.name %>" required>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input class="input" type="email" name="email" value="<%= account.email %>" required>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select class="input" name="isActive">
+          <option value="true" <%= account.isActive ? 'selected' : '' %>>Active</option>
+          <option value="false" <%= !account.isActive ? 'selected' : '' %>>Suspended</option>
+        </select>
+      </div>
+      <button class="btn" type="submit">Save changes</button>
+    </form>
+  </div>
+</div>
+<%- include('../../partials/app-shell-end') %>

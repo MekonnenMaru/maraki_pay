@@ -1,0 +1,75 @@
+<%- include('../partials/app-shell-start') %>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Order summary</h2>
+    <a href="/subscription?tab=<%= kind === 'PLAN' ? 'subscription' : 'credits' %>" class="btn btn-sm btn-outline">Back</a>
+  </div>
+  <div class="panel-body">
+    <% if (kind === 'PLAN' && plan) { %>
+      <dl class="meta-list">
+        <div><dt>Plan</dt><dd><strong><%= plan.label %></strong></dd></div>
+        <div><dt>Monthly limit</dt><dd><%= formatNumber(plan.monthlyLimit) %> verifications</dd></div>
+        <div><dt>Amount due</dt><dd><strong><%= formatPlanPrice(plan.priceEtb) %></strong></dd></div>
+      </dl>
+    <% } else if (pack) { %>
+      <dl class="meta-list">
+        <div><dt>Pack</dt><dd><strong><%= pack.label %></strong></dd></div>
+        <div><dt>Credits</dt><dd><%= formatNumber(pack.credits) %></dd></div>
+        <div><dt>Amount due</dt><dd><strong><%= pack.priceEtb.toLocaleString() %> ETB</strong></dd></div>
+      </dl>
+    <% } %>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Choose payment method</h2></div>
+  <div class="panel-body">
+    <form method="POST" action="<%= kind === 'PLAN' ? '/subscription/plan' : '/credits/purchase' %>" class="pay-methods">
+      <% if (kind === 'PLAN' && plan) { %>
+        <input type="hidden" name="plan" value="<%= plan.code %>">
+      <% } else if (pack) { %>
+        <input type="hidden" name="packId" value="<%= pack.id %>">
+      <% } %>
+
+      <% methods.forEach(function (m, idx) { %>
+        <label class="pay-method-card">
+          <input type="radio" name="methodId" value="<%= m.id %>" <%= idx === 0 ? 'checked' : '' %> required>
+          <span>
+            <strong><%= m.label %></strong>
+            <% if (m.verificationMode === 'AUTO') { %>
+              <small>Instant verify via <%= m.providerCode || 'provider' %></small>
+            <% } else if (m.accountNumber) { %>
+              <small><%= m.accountName || 'Account' %>: <%= m.accountNumber %></small>
+            <% } %>
+          </span>
+        </label>
+      <% }); %>
+
+      <button type="submit" class="btn" style="margin-top:1rem">Continue to pay</button>
+    </form>
+  </div>
+</div>
+
+<style>
+.pay-methods { display: flex; flex-direction: column; gap: 0.65rem; }
+.pay-method-card {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.pay-method-card:has(input:checked) {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 25%, transparent);
+}
+.pay-method-card strong { display: block; }
+.pay-method-card small { color: var(--text-2); font-size: 0.85rem; }
+.pay-method-card input { margin-top: 0.2rem; }
+</style>
+
+<%- include('../partials/app-shell-end') %>

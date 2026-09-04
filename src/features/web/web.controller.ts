@@ -1,0 +1,743 @@
+import { Request, Response } from 'express';
+import { loginUser, registerUser } from '../auth/auth.service';
+import {
+  verifyTransaction,
+  listVerifications,
+  getVerificationDetail,
+  deleteVerification,
+} from '../verification/verification.service';
+import {
+  createApiKey,
+  listApiKeys,
+  lockApiKey,
+  enableApiKey,
+  disableApiKey,
+  deleteApiKey,
+} from '../api-keys/apiKey.service';
+import { AppError } from '../../shared/utils/errors';
+import { getRequestMeta } from '../../shared/utils/requestMeta';
+import {
+  getSubscriberProfile,
+  getSubscriberOverview,
+  updateOwnAccount,
+} from '../admin/admin.service';
+import {
+  listCreditTransactions,
+  getQuotaStatus,
+  purchaseVerificationPack,
+  changeOwnPlan,
+} from '../credits/credit.service';
+import { getUsageAnalytics } from '../usage/usage.service';
+import { listProvidersFromDb } from '../providers/provider.service';
+import { getRadarStatus, updateRadarSettings } from '../radar/radar.service';
+import {
+  listPlans,
+  listCreditPacks,
+  getPlanByCode,
+  getCreditPackById,
+  requireActivePlan,
+  requireActiveCreditPack,
+  formatPlanPrice,
+} from '../catalog/catalog.service';
+import { getSiteContent } from '../cms/cms.service';
+import {
+  listPaymentMethods,
+  createPlanPaymentOrder,
+  createPackPaymentOrder,
+  getPaymentOrderForUser,
+  listMyPaymentOrders,
+  submitPaymentReference,
+  cancelPaymentOrder,
+} from '../payments/payment.service';
+
+function flash(req: Request) {
+  return {
+    message: typeof req.query.message === 'string' ? req.query.message : null,
+    error: typeof req.query.error === 'string' ? req.query.error : null,
+  };
+}
+
+async function labelForPlan(planCode: string) {
+  const plan = await getPlanByCode(planCode);
+  return plan?.label ?? planCode;
+}
+
+function safeReturnTo(value: unknown, fallback = '/dashboard') {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return fallback;
+  return trimmed;
+}
+
+function redirectWithFlash(res: Response, path: string, kind: 'message' | 'error', text: string) {
+  const sep = path.includes('?') ? '&' : '?';
+  return res.redirect(`${path}${sep}${kind}=${encodeURIComponent(text)}`);
+}
+
+function subscriberLocals(req: Request, extra: Record<string, unknown> = {}) {
+  return {
+    user: req.user,
+    layoutRole: 'subscriber',
+    ...flash(req),
+    ...extra,
+  };
+}
+
+export async function home(req: Request, res: Response) {
+  const [providers, site] = await Promise.all([
+    listProvidersFromDb({ activeOnly: true }),
+    getSiteContent(),
+  ]);
+  res.render('pages/home', {
+    title: 'Home',
+    user: req.user ?? null,
+    providers,
+    site,
+    host: `${req.protocol}://${req.get('host')}`,
+  });
+}
+
+export function loginPage(_req: Request, res: Response) {
+  res.render('pages/login', { title: 'Login', error: null, user: null });
+}
+
+export function registerPage(_req: Request, res: Response) {
+  res.render('pages/register', { title: 'Register', error: null, user: null });
+}
+
+export async function loginAction(req: Request, res: Response) {
+  try {
+    const result = await loginUser(req.body);
+    res.cookie('token', result.token, { httpOnly: true, sameSite: 'lax', maxAge: 7 * 86400000 });
+    res.redirect(result.user.role === 'ADMIN' ? '/admin' : '/dashboard');
+  } catch {
+    res.render('pages/login', { title: 'Login', error: 'Invalid email or password', user: null });
+  }
+}
+
+export async function registerAction(req: Request, res: Response) {
+  try {
+    const result = await registerUser(req.body);
+    res.cookie('token', result.token, { httpOnly: true, sameSite: 'lax', maxAge: 7 * 86400000 });
+    res.redirect('/dashboard');
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Registration failed';
+    res.render('pages/register', { title: 'Register', error: message, user: null });
+  }
+}
+
+export function logoutAction(_req: Request, res: Response) {
+  res.clearCookie('token');
+  res.redirect('/');
+}
+
+export async function dashboard(req: Request, res: Response) {
+  const [overview, quota, radar, packs, plans] = await Promise.all([
+    getSubscriberOverview(req.user!.id),
+    getQuotaStatus(req.user!.id),
+    getRadarStatus(req.user!.id),
+    listCreditPacks({ activeOnly: true }),
+    listPlans({ activeOnly: true }),
+  ]);
+  res.render('pages/dashboard', {
+    ...subscriberLocals(req, {
+      title: 'Overview',
+      pageTitle: 'Overview',
+      pageSubtitle: 'Your verification workspace',
+      activeNav: 'overview',
+      planLabel: await labelForPlan(overview.profile.plan),
+    }),
+    ...overview,
+    quota,
+    radar,
+    packs,
+    plans,
+  });
+}
+
+export async function verificationsPage(req: Request, res: Response) {
+  const profile = await getSubscriberProfile(req.user!.id);
+  const [result, providers] = await Promise.all([
+    listVerifications(req.query as Record<string, unknown>, req.user!.id),
+    listProvidersFromDb({ activeOnly: true }),
+  ]);
+  res.render('pages/verifications', {
+    ...subscriberLocals(req, {
+      title: 'Verification Logs',
+      pageTitle: 'Verification Logs',
+      pageSubtitle: 'Your payment check history',
+      activeNav: 'verifications',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    ...result,
+    providers,
+    filters: req.query,
+  });
+}
+
+export async function verificationDetailPage(req: Request, res: Response) {
+  const profile = await getSubscriberProfile(req.user!.id);
+  const record = await getVerificationDetail(String(req.params.id), req.user!.id);
+  res.render('pages/verification-detail', {
+    ...subscriberLocals(req, {
+      title: 'Verification Log',
+      pageTitle: record.reference,
+      pageSubtitle: record.requestId,
+      activeNav: 'verifications',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    record,
+    isAdmin: false,
+  });
+}
+
+export async function deleteVerificationAction(req: Request, res: Response) {
+  const back =
+    typeof req.body.back === 'string' && req.body.back.startsWith('/') && !req.body.back.startsWith('//')
+      ? req.body.back
+      : '/verifications';
+  try {
+    const meta = getRequestMeta(req);
+    await deleteVerification(String(req.params.id), {
+      userId: req.user!.id,
+      actorUserId: req.user!.id,
+      ...meta,
+    });
+    return res.redirect(`${back}${back.includes('?') ? '&' : '?'}message=${encodeURIComponent('Verification log deleted')}`);
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Delete failed';
+    return res.redirect(`${back}${back.includes('?') ? '&' : '?'}error=${encodeURIComponent(message)}`);
+  }
+}
+
+export async function usagePage(req: Request, res: Response) {
+  const profile = await getSubscriberProfile(req.user!.id);
+  const [analytics, quota] = await Promise.all([
+    getUsageAnalytics(req.query as Record<string, unknown>, req.user!.id),
+    getQuotaStatus(req.user!.id),
+  ]);
+  res.render('pages/usage', {
+    ...subscriberLocals(req, {
+      title: 'API Usage',
+      pageTitle: 'API Usage',
+      pageSubtitle: 'How your keys are being used',
+      activeNav: 'usage',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    analytics,
+    profile,
+    quota,
+    remainingLimit: quota.remaining,
+    filters: req.query,
+  });
+}
+
+export async function subscriptionPage(req: Request, res: Response) {
+  const userId = req.user!.id;
+  const query = req.query as Record<string, unknown>;
+  const tab = typeof query.tab === 'string' ? query.tab : 'subscription';
+  const creditQuery = { ...query };
+  const paymentQuery = { ...query };
+  if (tab !== 'credits') delete creditQuery.page;
+  if (tab !== 'payments') delete paymentQuery.page;
+
+  const [profile, quota, plans, creditResult, paymentResult, packs] = await Promise.all([
+    getSubscriberProfile(userId),
+    getQuotaStatus(userId),
+    listPlans({ activeOnly: true }),
+    listCreditTransactions(creditQuery, { userId }),
+    listMyPaymentOrders(userId, paymentQuery),
+    listCreditPacks({ activeOnly: true }),
+  ]);
+  const current = plans.find((p) => p.code === profile.plan) ?? null;
+  res.render('pages/subscription', {
+    ...subscriberLocals(req, {
+      title: 'Billing',
+      pageTitle: 'Billing',
+      pageSubtitle: 'Subscription, credits, and payments',
+      activeNav: 'billing',
+      planLabel: current?.label ?? profile.plan,
+    }),
+    profile,
+    quota,
+    plans,
+    currentPlan: current,
+    packs,
+    formatPlanPrice,
+    tab,
+    creditItems: creditResult.items,
+    creditPagination: creditResult.pagination,
+    summary: creditResult.summary,
+    paymentItems: paymentResult.items,
+    paymentPagination: paymentResult.pagination,
+    filters: query,
+  });
+}
+
+export function creditsRedirect(req: Request, res: Response) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(req.query)) {
+    if (typeof value === 'string') params.set(key, value);
+  }
+  params.set('tab', 'credits');
+  return res.redirect(`/subscription?${params.toString()}`);
+}
+
+export function paymentsListRedirect(req: Request, res: Response) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(req.query)) {
+    if (typeof value === 'string') params.set(key, value);
+  }
+  params.set('tab', 'payments');
+  return res.redirect(`/subscription?${params.toString()}`);
+}
+
+export async function purchaseCreditsAction(req: Request, res: Response) {
+  try {
+    const packId = String(req.body.packId || '');
+    const methodId = String(req.body.methodId || '');
+    const meta = { actorUserId: req.user!.id, ...getRequestMeta(req) };
+
+    if (!methodId) {
+      const pack = await requireActiveCreditPack(packId);
+      if (pack.priceEtb <= 0) {
+        const result = await purchaseVerificationPack(req.user!.id, packId, meta);
+        return res.redirect(
+          `/subscription?tab=credits&message=${encodeURIComponent(`Added ${result.amount} verifications`)}`,
+        );
+      }
+      return res.redirect(`/checkout/pack/${packId}`);
+    }
+
+    const created = await createPackPaymentOrder(req.user!.id, packId, methodId, meta);
+    if (created.immediate) {
+      return res.redirect(
+        `/subscription?tab=credits&message=${encodeURIComponent(`Added ${created.result.amount} verifications`)}`,
+      );
+    }
+    return res.redirect(`/payments/${created.order.id}`);
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Purchase failed';
+    return res.redirect(`/subscription?tab=credits&error=${encodeURIComponent(message)}`);
+  }
+}
+
+export async function radarPage(req: Request, res: Response) {
+  const [profile, radar, quota] = await Promise.all([
+    getSubscriberProfile(req.user!.id),
+    getRadarStatus(req.user!.id),
+    getQuotaStatus(req.user!.id),
+  ]);
+  res.render('pages/radar', {
+    ...subscriberLocals(req, {
+      title: 'Radar',
+      pageTitle: 'Radar',
+      pageSubtitle: 'Monitoring and verification guardrails',
+      activeNav: 'radar',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    profile,
+    radar,
+    quota,
+  });
+}
+
+export async function radarAction(req: Request, res: Response) {
+  try {
+    await updateRadarSettings(req.user!.id, {
+      radarDailyLimit: req.body.radarDailyLimit,
+      radarMonthlyLimit: req.body.radarMonthlyLimit,
+      radarWarnPercent: req.body.radarWarnPercent,
+      verificationsPaused: req.body.verificationsPaused,
+    });
+    return res.redirect('/radar?message=Radar%20settings%20saved');
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Failed to save Radar settings';
+    return res.redirect(`/radar?error=${encodeURIComponent(message)}`);
+  }
+}
+
+export async function profileAction(req: Request, res: Response) {
+  const returnTo = safeReturnTo(req.body.returnTo);
+  try {
+    await updateOwnAccount(req.user!.id, {
+      name: req.body.name,
+      email: req.body.email,
+    });
+    return redirectWithFlash(res, returnTo, 'message', 'Profile updated');
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Update failed';
+    return redirectWithFlash(res, returnTo, 'error', message);
+  }
+}
+
+export async function passwordAction(req: Request, res: Response) {
+  const returnTo = safeReturnTo(req.body.returnTo);
+  try {
+    const next = String(req.body.password || '');
+    const confirm = String(req.body.confirmPassword || '');
+    if (next !== confirm) throw new AppError('Passwords do not match', 400);
+    await updateOwnAccount(req.user!.id, {
+      password: next,
+      currentPassword: req.body.currentPassword,
+    });
+    return redirectWithFlash(res, returnTo, 'message', 'Password changed');
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Password change failed';
+    return redirectWithFlash(res, returnTo, 'error', message);
+  }
+}
+
+/** @deprecated Account page replaced by Radar + profile modal */
+export async function accountPage(_req: Request, res: Response) {
+  return res.redirect('/radar');
+}
+
+export async function accountAction(req: Request, res: Response) {
+  return profileAction(req, res);
+}
+
+export async function changePlanAction(req: Request, res: Response) {
+  try {
+    const planCode = String(req.body.plan || '');
+    const methodId = String(req.body.methodId || '');
+    const meta = getRequestMeta(req);
+
+    if (!methodId) {
+      const plan = await requireActivePlan(planCode);
+      if (plan.priceEtb <= 0) {
+        const result = await changeOwnPlan(req.user!.id, planCode, meta);
+        return res.redirect(
+          `/subscription?tab=subscription&message=${encodeURIComponent(`Plan changed to ${result.planLabel}.`)}`,
+        );
+      }
+      return res.redirect(`/checkout/plan/${encodeURIComponent(planCode)}`);
+    }
+
+    const created = await createPlanPaymentOrder(req.user!.id, planCode, methodId, {
+      actorUserId: req.user!.id,
+      ...meta,
+    });
+    if (created.immediate) {
+      return res.redirect(
+        `/subscription?tab=subscription&message=${encodeURIComponent(`Plan changed to ${created.result.planLabel}.`)}`,
+      );
+    }
+    return res.redirect(`/payments/${created.order.id}`);
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Plan change failed';
+    return res.redirect(`/subscription?tab=subscription&error=${encodeURIComponent(message)}`);
+  }
+}
+
+export async function verifyPage(req: Request, res: Response) {
+  const [profile, providers] = await Promise.all([
+    getSubscriberProfile(req.user!.id),
+    listProvidersFromDb({ activeOnly: true }),
+  ]);
+  res.render('pages/verify', {
+    ...subscriberLocals(req, {
+      title: 'Verify',
+      pageTitle: 'Verify a payment',
+      pageSubtitle: 'Test a transaction against a live provider adapter',
+      activeNav: 'verify',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    providers,
+    result: null,
+    error: null,
+  });
+}
+
+export async function verifyAction(req: Request, res: Response) {
+  const [profile, providers] = await Promise.all([
+    getSubscriberProfile(req.user!.id),
+    listProvidersFromDb({ activeOnly: true }),
+  ]);
+  const locals = subscriberLocals(req, {
+    title: 'Verify',
+    pageTitle: 'Verify a payment',
+    pageSubtitle: 'Test a transaction against a live provider adapter',
+    activeNav: 'verify',
+    planLabel: await labelForPlan(profile.plan),
+  });
+
+  try {
+    const meta = getRequestMeta(req);
+    const result = await verifyTransaction(
+      req.user!.id,
+      {
+        provider: req.body.provider,
+        reference: req.body.reference,
+        amount: req.body.amount ? Number(req.body.amount) : undefined,
+        sender: req.body.sender || undefined,
+        receiver: req.body.receiver || undefined,
+        merchantAccount: req.body.merchantAccount || undefined,
+      },
+      {
+        endpoint: '/app/verify',
+        method: 'POST',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      },
+    );
+    res.render('pages/verify', { ...locals, providers, result, error: null });
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Verification failed';
+    res.render('pages/verify', {
+      ...locals,
+      providers,
+      result: err instanceof AppError ? { verified: false, status: err.code, errorCode: err.code, errorMessage: message } : null,
+      error: message,
+    });
+  }
+}
+
+function autoKeyName(): string {
+  const now = new Date();
+  const date = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `API Key ${date} ${time}`;
+}
+
+function parseExpiry(value: unknown): Date | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+async function renderApiKeysPage(
+  req: Request,
+  res: Response,
+  opts: { newKey?: Awaited<ReturnType<typeof createApiKey>> | null; message?: string | null; error?: string | null },
+) {
+  const [keys, profile] = await Promise.all([
+    listApiKeys(req.user!.id),
+    getSubscriberProfile(req.user!.id),
+  ]);
+  res.render('pages/api-keys', {
+    ...subscriberLocals(req, {
+      title: 'API Keys',
+      pageTitle: 'API Keys',
+      pageSubtitle: 'Credentials for your applications',
+      activeNav: 'api-keys',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    keys,
+    profile,
+    newKey: opts.newKey ?? null,
+    message: opts.message ?? flash(req).message,
+    error: opts.error ?? flash(req).error,
+  });
+}
+
+export async function apiKeysPage(req: Request, res: Response) {
+  return renderApiKeysPage(req, res, {});
+}
+
+export async function generateApiKeyAction(req: Request, res: Response) {
+  try {
+    const meta = getRequestMeta(req);
+    const name = String(req.body.name || '').trim() || autoKeyName();
+    const newKey = await createApiKey(req.user!.id, name, {
+      expiresAt: parseExpiry(req.body.expiresAt),
+      actorUserId: req.user!.id,
+      ...meta,
+    });
+    return renderApiKeysPage(req, res, { newKey });
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Failed to create key';
+    return renderApiKeysPage(req, res, { error: message });
+  }
+}
+
+export async function createApiKeyAction(req: Request, res: Response) {
+  return generateApiKeyAction(req, res);
+}
+
+async function keyActionRedirect(_req: Request, res: Response, action: () => Promise<unknown>) {
+  try {
+    await action();
+    return res.redirect('/api-keys?message=Updated%20successfully');
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Action failed';
+    return res.redirect(`/api-keys?error=${encodeURIComponent(message)}`);
+  }
+}
+
+export function lockApiKeyAction(req: Request, res: Response) {
+  const meta = getRequestMeta(req);
+  return keyActionRedirect(req, res, () =>
+    lockApiKey(req.user!.id, String(req.params.id), { actorUserId: req.user!.id, ...meta }),
+  );
+}
+
+export function enableApiKeyAction(req: Request, res: Response) {
+  const meta = getRequestMeta(req);
+  return keyActionRedirect(req, res, () =>
+    enableApiKey(req.user!.id, String(req.params.id), { actorUserId: req.user!.id, ...meta }),
+  );
+}
+
+export function disableApiKeyAction(req: Request, res: Response) {
+  const meta = getRequestMeta(req);
+  return keyActionRedirect(req, res, () =>
+    disableApiKey(req.user!.id, String(req.params.id), { actorUserId: req.user!.id, ...meta }),
+  );
+}
+
+export function deleteApiKeyAction(req: Request, res: Response) {
+  return keyActionRedirect(req, res, () => deleteApiKey(req.user!.id, String(req.params.id)));
+}
+
+export async function docsPage(req: Request, res: Response) {
+  const [providers, site] = await Promise.all([
+    listProvidersFromDb({ activeOnly: true }),
+    getSiteContent(),
+  ]);
+  if (req.user && req.user.role !== 'ADMIN') {
+    const profile = await getSubscriberProfile(req.user.id);
+    return res.render('pages/docs-dashboard', {
+      ...subscriberLocals(req, {
+        title: 'API Docs',
+        pageTitle: 'Documentation',
+        pageSubtitle: 'Integrate against the live Maraki Pay API',
+        activeNav: 'docs',
+        planLabel: await labelForPlan(profile.plan),
+      }),
+      providers,
+      host: `${req.protocol}://${req.get('host')}`,
+    });
+  }
+  res.render('pages/docs', {
+    title: 'API Docs',
+    user: req.user ?? null,
+    providers,
+    site,
+    host: `${req.protocol}://${req.get('host')}`,
+    activePublicNav: 'docs',
+  });
+}
+
+export async function pricingPage(req: Request, res: Response) {
+  const [plans, packs, site] = await Promise.all([
+    listPlans({ activeOnly: true }),
+    listCreditPacks({ activeOnly: true }),
+    getSiteContent(),
+  ]);
+  res.render('pages/pricing', {
+    title: 'Pricing',
+    user: req.user ?? null,
+    plans,
+    packs,
+    site,
+    formatPlanPrice,
+    activePublicNav: 'pricing',
+  });
+}
+
+export async function checkoutPlanPage(req: Request, res: Response) {
+  const profile = await getSubscriberProfile(req.user!.id);
+  const planCode = String(req.params.code || '');
+  const [plan, methods] = await Promise.all([
+    requireActivePlan(planCode),
+    listPaymentMethods({ activeOnly: true }),
+  ]);
+  if (plan.priceEtb <= 0) {
+    return res.redirect(`/subscription?message=${encodeURIComponent('This plan is free — switch from Subscription.')}`);
+  }
+  if (!methods.length) {
+    return res.redirect(`/subscription?error=${encodeURIComponent('No payment methods are available yet.')}`);
+  }
+  res.render('pages/checkout', {
+    ...subscriberLocals(req, {
+      title: 'Checkout',
+      pageTitle: 'Checkout',
+      pageSubtitle: `Pay for ${plan.label}`,
+      activeNav: 'billing',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    kind: 'PLAN',
+    plan,
+    pack: null,
+    methods,
+    formatPlanPrice,
+  });
+}
+
+export async function checkoutPackPage(req: Request, res: Response) {
+  const profile = await getSubscriberProfile(req.user!.id);
+  const packId = String(req.params.id || '');
+  const [pack, methods] = await Promise.all([
+    requireActiveCreditPack(packId),
+    listPaymentMethods({ activeOnly: true }),
+  ]);
+  if (pack.priceEtb <= 0) {
+    return res.redirect(`/subscription?tab=credits&message=${encodeURIComponent('This pack is free — claim it from Credits.')}`);
+  }
+  if (!methods.length) {
+    return res.redirect(`/subscription?tab=credits&error=${encodeURIComponent('No payment methods are available yet.')}`);
+  }
+  res.render('pages/checkout', {
+    ...subscriberLocals(req, {
+      title: 'Checkout',
+      pageTitle: 'Checkout',
+      pageSubtitle: `Buy ${pack.label}`,
+      activeNav: 'billing',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    kind: 'CREDIT_PACK',
+    plan: null,
+    pack,
+    methods,
+    formatPlanPrice,
+  });
+}
+
+export async function paymentDetailPage(req: Request, res: Response) {
+  const profile = await getSubscriberProfile(req.user!.id);
+  const order = await getPaymentOrderForUser(String(req.params.id), req.user!.id);
+  res.render('pages/payment-detail', {
+    ...subscriberLocals(req, {
+      title: 'Payment',
+      pageTitle: order.label,
+      pageSubtitle: `${order.amountEtb.toLocaleString()} ETB · ${order.status.replace(/_/g, ' ')}`,
+      activeNav: 'billing',
+      planLabel: await labelForPlan(profile.plan),
+    }),
+    order,
+  });
+}
+
+export async function submitPaymentAction(req: Request, res: Response) {
+  const id = String(req.params.id);
+  try {
+    const result = await submitPaymentReference(id, req.user!.id, String(req.body.reference || ''), {
+      actorUserId: req.user!.id,
+      ...getRequestMeta(req),
+    });
+    const message = result.autoPaid
+      ? 'Payment verified — your purchase is active'
+      : result.autoVerifyNote
+        ? 'Reference submitted — auto verify could not confirm, waiting for admin review'
+        : 'Reference submitted — waiting for confirmation';
+    return res.redirect(`/payments/${id}?message=${encodeURIComponent(message)}`);
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Could not submit reference';
+    return res.redirect(`/payments/${id}?error=${encodeURIComponent(message)}`);
+  }
+}
+
+export async function cancelPaymentAction(req: Request, res: Response) {
+  const id = String(req.params.id);
+  try {
+    await cancelPaymentOrder(id, req.user!.id, {
+      actorUserId: req.user!.id,
+      ...getRequestMeta(req),
+    });
+    return res.redirect(`/subscription?tab=payments&message=${encodeURIComponent('Payment cancelled')}`);
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Cancel failed';
+    return res.redirect(`/payments/${id}?error=${encodeURIComponent(message)}`);
+  }
+}

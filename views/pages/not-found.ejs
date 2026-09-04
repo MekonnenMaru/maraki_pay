@@ -1,0 +1,25 @@
+<%- include('../partials/header') %>
+
+<section class="not-found">
+  <p class="not-found-code">404</p>
+  <h1>Page not found</h1>
+  <p class="not-found-copy">
+    We couldn’t find <code><%= path %></code>.
+    It may have been moved, or the link is wrong.
+  </p>
+  <div class="not-found-actions">
+    <a href="/" class="btn">Home</a>
+    <% if (typeof user !== 'undefined' && user) { %>
+      <% if (user.role === 'ADMIN') { %>
+        <a href="/admin" class="btn btn-outline">Admin</a>
+      <% } else { %>
+        <a href="/dashboard" class="btn btn-outline">Dashboard</a>
+      <% } %>
+    <% } else { %>
+      <a href="/docs" class="btn btn-outline">API docs</a>
+      <a href="/login" class="btn btn-outline">Sign in</a>
+    <% } %>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,541 @@
+(function () {
+  const body = document.body;
+  const toggle = document.getElementById('sidebarToggle');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  const STORAGE_KEY = 'vp-sidebar-collapsed';
+
+  function isMobile() {
+    return window.matchMedia('(max-width: 900px)').matches;
+  }
+
+  function closeMobileSidebar() {
+    body.classList.remove('sidebar-open');
+  }
+
+  function openMobileSidebar() {
+    body.classList.add('sidebar-open');
+  }
+
+  function toggleSidebar() {
+    if (isMobile()) {
+      body.classList.toggle('sidebar-open');
+      return;
+    }
+    body.classList.toggle('sidebar-collapsed');
+    localStorage.setItem(STORAGE_KEY, body.classList.contains('sidebar-collapsed') ? '1' : '0');
+  }
+
+  if (!isMobile() && localStorage.getItem(STORAGE_KEY) === '1') {
+    body.classList.add('sidebar-collapsed');
+  }
+
+  toggle?.addEventListener('click', toggleSidebar);
+  backdrop?.addEventListener('click', closeMobileSidebar);
+
+  window.addEventListener('resize', function () {
+    if (!isMobile()) closeMobileSidebar();
+  });
+
+  // Theme toggle (persisted, mirrors the init script in <head>)
+  const themeToggle = document.getElementById('themeToggle');
+  themeToggle?.addEventListener('click', function () {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const next = isDark ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('vp-theme', next);
+  });
+
+  document.querySelectorAll('.sidebar .nav-link').forEach(function (link) {
+    link.addEventListener('click', function () {
+      if (isMobile()) closeMobileSidebar();
+    });
+  });
+
+  // API key modal
+  const modal = document.getElementById('keyModal');
+  const keyInput = document.getElementById('generatedKeyValue');
+  const copyBtn = document.getElementById('copyKeyBtn');
+  const closeBtn = document.getElementById('closeKeyModal');
+  const generatedKey = body.dataset.generatedKey;
+
+  if (generatedKey && modal && keyInput) {
+    keyInput.value = generatedKey;
+    modal.classList.add('open');
+  }
+
+  copyBtn?.addEventListener('click', async function () {
+    try {
+      await navigator.clipboard.writeText(keyInput.value);
+    } catch {
+      keyInput.select();
+      document.execCommand('copy');
+    }
+    copyBtn.textContent = 'Copied!';
+    setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
+  });
+
+  closeBtn?.addEventListener('click', function () {
+    modal?.classList.remove('open');
+    delete body.dataset.generatedKey;
+    if (window.history.replaceState) {
+      window.history.replaceState({}, '', window.location.pathname + window.location.search);
+    }
+  });
+
+  modal?.addEventListener('click', function (e) {
+    if (e.target === modal) modal.classList.remove('open');
+  });
+
+  // Profile edit modal
+  const profileModal = document.getElementById('profileModal');
+  const openProfileBtn = document.getElementById('openProfileModal');
+  const closeProfileBtn = document.getElementById('closeProfileModal');
+  const profilePanel = document.getElementById('profilePanel');
+  const passwordPanel = document.getElementById('passwordPanel');
+  const profileModalTitle = document.getElementById('profileModalTitle');
+  const showPasswordBtn = document.getElementById('showPasswordPanel');
+  const backToProfileBtn = document.getElementById('backToProfilePanel');
+
+  function setReturnPaths() {
+    const path = window.location.pathname + window.location.search;
+    document.querySelectorAll('.js-return-to').forEach(function (input) {
+      input.value = path;
+    });
+  }
+
+  function showProfilePanel() {
+    if (!profilePanel || !passwordPanel) return;
+    profilePanel.hidden = false;
+    passwordPanel.hidden = true;
+    if (profileModalTitle) profileModalTitle.textContent = 'Edit profile';
+  }
+
+  function showPasswordPanel() {
+    if (!profilePanel || !passwordPanel) return;
+    profilePanel.hidden = true;
+    passwordPanel.hidden = false;
+    if (profileModalTitle) profileModalTitle.textContent = 'Change password';
+  }
+
+  function openProfileModal() {
+    setReturnPaths();
+    showProfilePanel();
+    profileModal?.classList.add('open');
+  }
+
+  function closeProfileModal() {
+    profileModal?.classList.remove('open');
+    showProfilePanel();
+  }
+
+  openProfileBtn?.addEventListener('click', openProfileModal);
+  closeProfileBtn?.addEventListener('click', closeProfileModal);
+  showPasswordBtn?.addEventListener('click', showPasswordPanel);
+  backToProfileBtn?.addEventListener('click', showProfilePanel);
+  profileModal?.addEventListener('click', function (e) {
+    if (e.target === profileModal) closeProfileModal();
+  });
+
+  // Catalog settings modals (plans / packs)
+  function openModal(id) {
+    document.getElementById(id)?.classList.add('open');
+  }
+  function closeModal(id) {
+    document.getElementById(id)?.classList.remove('open');
+  }
+
+  document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      closeModal(btn.getAttribute('data-close-modal'));
+    });
+  });
+
+  document.querySelectorAll('.modal-bg').forEach(function (bg) {
+    bg.addEventListener('click', function (e) {
+      if (e.target === bg) bg.classList.remove('open');
+    });
+  });
+
+  document.querySelectorAll('[data-open-modal]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const modalId = btn.getAttribute('data-open-modal');
+      const mode = btn.getAttribute('data-mode') || '';
+
+      if (modalId === 'planFormModal') {
+        const form = document.getElementById('planForm');
+        const codeGroup = document.getElementById('planCodeGroup');
+        const codeInput = document.getElementById('planCode');
+        if (!form) return;
+
+        if (mode === 'edit') {
+          document.getElementById('planFormTitle').textContent = 'Edit plan';
+          document.getElementById('planFormSubmit').textContent = 'Save changes';
+          form.action = '/admin/settings/plans/' + btn.getAttribute('data-id');
+          codeGroup.hidden = true;
+          codeInput.required = false;
+          codeInput.value = btn.getAttribute('data-code') || '';
+          document.getElementById('planLabel').value = btn.getAttribute('data-label') || '';
+          document.getElementById('planMonthlyLimit').value = btn.getAttribute('data-monthly-limit') || '';
+          document.getElementById('planPriceEtb').value = btn.getAttribute('data-price-etb') || '0';
+          document.getElementById('planSortOrder').value = btn.getAttribute('data-sort-order') || '0';
+          document.getElementById('planIsActive').checked = btn.getAttribute('data-active') === '1';
+          document.getElementById('planIsDefault').checked = btn.getAttribute('data-default') === '1';
+        } else {
+          document.getElementById('planFormTitle').textContent = 'Add plan';
+          document.getElementById('planFormSubmit').textContent = 'Add plan';
+          form.action = '/admin/settings/plans';
+          form.reset();
+          codeGroup.hidden = false;
+          codeInput.required = true;
+          document.getElementById('planIsActive').checked = true;
+          document.getElementById('planIsDefault').checked = false;
+          document.getElementById('planMonthlyLimit').value = '1000';
+          document.getElementById('planPriceEtb').value = '0';
+          document.getElementById('planSortOrder').value = '0';
+        }
+      }
+
+      if (modalId === 'planDeleteModal') {
+        const form = document.getElementById('planDeleteForm');
+        const name = (btn.getAttribute('data-label') || '') + ' (' + (btn.getAttribute('data-code') || '') + ')';
+        document.getElementById('planDeleteName').textContent = name;
+        form.action = '/admin/settings/plans/' + btn.getAttribute('data-id') + '/delete';
+      }
+
+      if (modalId === 'packFormModal') {
+        const form = document.getElementById('packForm');
+        if (!form) return;
+        if (mode === 'edit') {
+          document.getElementById('packFormTitle').textContent = 'Edit pack';
+          document.getElementById('packFormSubmit').textContent = 'Save changes';
+          form.action = '/admin/settings/packs/' + btn.getAttribute('data-id');
+          document.getElementById('packLabel').value = btn.getAttribute('data-label') || '';
+          document.getElementById('packCredits').value = btn.getAttribute('data-credits') || '';
+          document.getElementById('packPriceEtb').value = btn.getAttribute('data-price-etb') || '0';
+          document.getElementById('packSortOrder').value = btn.getAttribute('data-sort-order') || '0';
+          document.getElementById('packIsActive').checked = btn.getAttribute('data-active') === '1';
+        } else {
+          document.getElementById('packFormTitle').textContent = 'Add pack';
+          document.getElementById('packFormSubmit').textContent = 'Add pack';
+          form.action = '/admin/settings/packs';
+          form.reset();
+          document.getElementById('packIsActive').checked = true;
+          document.getElementById('packCredits').value = '250';
+          document.getElementById('packPriceEtb').value = '99';
+          document.getElementById('packSortOrder').value = '0';
+        }
+      }
+
+      if (modalId === 'packDeleteModal') {
+        const form = document.getElementById('packDeleteForm');
+        document.getElementById('packDeleteName').textContent = btn.getAttribute('data-label') || '';
+        form.action = '/admin/settings/packs/' + btn.getAttribute('data-id') + '/delete';
+      }
+
+      if (modalId === 'methodFormModal') {
+        const form = document.getElementById('methodForm');
+        const codeGroup = document.getElementById('methodCodeGroup');
+        const codeInput = document.getElementById('methodCode');
+        if (!form) return;
+
+        if (mode === 'edit') {
+          document.getElementById('methodFormTitle').textContent = 'Edit payment method';
+          document.getElementById('methodFormSubmit').textContent = 'Save changes';
+          form.action = '/admin/payment-methods/' + btn.getAttribute('data-id');
+          if (codeGroup) codeGroup.hidden = true;
+          if (codeInput) {
+            codeInput.required = false;
+            codeInput.value = btn.getAttribute('data-code') || '';
+          }
+          document.getElementById('methodLabel').value = btn.getAttribute('data-label') || '';
+          document.getElementById('methodInstructions').value = btn.getAttribute('data-instructions') || '';
+          document.getElementById('methodAccountName').value = btn.getAttribute('data-account-name') || '';
+          document.getElementById('methodAccountNumber').value = btn.getAttribute('data-account-number') || '';
+          document.getElementById('methodQrImageUrl').value = btn.getAttribute('data-qr-image-url') || '';
+          document.getElementById('methodProviderCode').value = btn.getAttribute('data-provider-code') || '';
+          document.getElementById('methodVerificationMode').value = btn.getAttribute('data-verification-mode') || 'MANUAL';
+          document.getElementById('methodSortOrder').value = btn.getAttribute('data-sort-order') || '0';
+          document.getElementById('methodIsActive').checked = btn.getAttribute('data-active') === '1';
+        } else {
+          document.getElementById('methodFormTitle').textContent = 'Add payment method';
+          document.getElementById('methodFormSubmit').textContent = 'Add method';
+          form.action = '/admin/payment-methods';
+          form.reset();
+          if (codeGroup) codeGroup.hidden = false;
+          if (codeInput) codeInput.required = true;
+          document.getElementById('methodIsActive').checked = true;
+          document.getElementById('methodVerificationMode').value = 'MANUAL';
+          document.getElementById('methodSortOrder').value = '0';
+        }
+      }
+
+      if (modalId === 'methodDeleteModal') {
+        const form = document.getElementById('methodDeleteForm');
+        document.getElementById('methodDeleteName').textContent = btn.getAttribute('data-label') || '';
+        form.action = '/admin/payment-methods/' + btn.getAttribute('data-id') + '/delete';
+      }
+
+      if (modalId === 'providerFormModal') {
+        const form = document.getElementById('providerForm');
+        const codeGroup = document.getElementById('providerCodeGroup');
+        const codeInput = document.getElementById('providerCode');
+        if (!form) return;
+
+        if (mode === 'edit') {
+          document.getElementById('providerFormTitle').textContent = 'Edit provider';
+          document.getElementById('providerFormSubmit').textContent = 'Save changes';
+          form.action = '/admin/providers/' + btn.getAttribute('data-id');
+          if (codeGroup) codeGroup.hidden = true;
+          if (codeInput) {
+            codeInput.required = false;
+            codeInput.value = btn.getAttribute('data-code') || '';
+          }
+          document.getElementById('providerName').value = btn.getAttribute('data-name') || '';
+          document.getElementById('providerPriority').value = btn.getAttribute('data-priority') || '100';
+          document.getElementById('providerTimeoutMs').value = btn.getAttribute('data-timeout-ms') || '10000';
+        } else {
+          document.getElementById('providerFormTitle').textContent = 'Add provider';
+          document.getElementById('providerFormSubmit').textContent = 'Add provider';
+          form.action = '/admin/providers';
+          form.reset();
+          if (codeGroup) codeGroup.hidden = false;
+          if (codeInput) codeInput.required = true;
+          document.getElementById('providerPriority').value = '100';
+          document.getElementById('providerTimeoutMs').value = '10000';
+        }
+      }
+
+      if (modalId === 'providerToggleModal') {
+        const enable = btn.getAttribute('data-enable') === 'true';
+        const name = btn.getAttribute('data-name') || 'this provider';
+        document.getElementById('providerToggleTitle').textContent = enable ? 'Enable provider' : 'Disable provider';
+        document.getElementById('providerToggleMessage').textContent = enable
+          ? 'Enable “' + name + '” for verification requests?'
+          : 'Disable “' + name + '”? New verifications for this provider will be blocked.';
+        document.getElementById('providerToggleEnable').value = enable ? 'true' : 'false';
+        document.getElementById('providerToggleSubmit').textContent = enable ? 'Enable' : 'Disable';
+        document.getElementById('providerToggleSubmit').className = enable ? 'btn' : 'btn btn-danger';
+        document.getElementById('providerToggleForm').action = '/admin/providers/' + btn.getAttribute('data-id') + '/toggle';
+      }
+
+      if (modalId === 'confirmActionModal') {
+        const form = document.getElementById('confirmActionForm');
+        const submitBtn = document.getElementById('confirmActionSubmit');
+        const backInput = document.getElementById('confirmActionBack');
+        if (!form) return;
+        document.getElementById('confirmActionTitle').textContent = btn.getAttribute('data-title') || 'Confirm';
+        document.getElementById('confirmActionMessage').textContent = btn.getAttribute('data-message') || 'Are you sure?';
+        form.action = btn.getAttribute('data-action') || '#';
+        submitBtn.textContent = btn.getAttribute('data-submit') || 'Confirm';
+        submitBtn.className = btn.getAttribute('data-danger') === '1' ? 'btn btn-danger' : 'btn';
+        const back = btn.getAttribute('data-back');
+        if (backInput) {
+          backInput.value = back || '';
+          backInput.disabled = !back;
+        }
+      }
+
+      openModal(modalId);
+    });
+  });
+
+  // Table filters
+  const searchInput = document.getElementById('keySearch');
+  const statusFilter = document.getElementById('statusFilter');
+  const keysTable = document.getElementById('keysTable');
+
+  function filterKeys() {
+    if (!keysTable) return;
+    const q = (searchInput?.value || '').toLowerCase();
+    const status = statusFilter?.value || 'all';
+    keysTable.querySelectorAll('tbody tr').forEach(function (row) {
+      const name = row.dataset.name || '';
+      const rowStatus = row.dataset.status || '';
+      row.style.display = (!q || name.includes(q)) && (status === 'all' || rowStatus === status) ? '' : 'none';
+    });
+  }
+
+  searchInput?.addEventListener('input', filterKeys);
+  statusFilter?.addEventListener('change', filterKeys);
+
+  const userSearch = document.getElementById('userSearch');
+  const usersTable = document.getElementById('usersTable');
+  userSearch?.addEventListener('input', function () {
+    const q = userSearch.value.toLowerCase();
+    usersTable?.querySelectorAll('tbody tr').forEach(function (row) {
+      const text = row.dataset.search || '';
+      row.style.display = !q || text.includes(q) ? '' : 'none';
+    });
+  });
+
+  // Admin tabs
+  const tabBtns = document.querySelectorAll('[data-tab]');
+  const tabPanels = document.querySelectorAll('[data-tab-panel]');
+
+  function activateTab(id) {
+    tabBtns.forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.tab === id);
+    });
+    tabPanels.forEach(function (panel) {
+      panel.classList.toggle('active', panel.dataset.tabPanel === id);
+    });
+    if (window.history.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', id);
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
+  }
+
+  tabBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activateTab(btn.dataset.tab);
+    });
+  });
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const tabFromQuery = urlParams.get('tab');
+  const hash = window.location.hash.replace('#', '');
+  const initialTab = tabFromQuery || hash;
+  if (initialTab && document.querySelector('[data-tab-panel="' + initialTab + '"]')) {
+    activateTab(initialTab);
+  } else if (tabBtns.length) {
+    activateTab(tabBtns[0].dataset.tab);
+  }
+
+  document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+    form.addEventListener('submit', function (event) {
+      if (!window.confirm(form.getAttribute('data-confirm'))) {
+        event.preventDefault();
+      }
+    });
+  });
+
+  // Compact filter "More" toggle
+  const filterMoreToggle = document.getElementById('filterMoreToggle');
+  const filterMore = document.getElementById('filterMore');
+  filterMoreToggle?.addEventListener('click', function () {
+    if (!filterMore) return;
+    const open = filterMore.classList.toggle('open');
+    filterMoreToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    filterMoreToggle.textContent = open ? 'Less' : 'More';
+  });
+
+  const verifyMoreToggle = document.getElementById('verifyMoreToggle');
+  const verifyMoreOptions = document.getElementById('verifyMoreOptions');
+  verifyMoreToggle?.addEventListener('click', function () {
+    if (!verifyMoreOptions) return;
+    const open = verifyMoreOptions.classList.toggle('open');
+    verifyMoreToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    verifyMoreToggle.textContent = open ? 'Hide options' : 'More options';
+  });
+
+  const toastStack = document.getElementById('toastStack');
+  document.querySelectorAll('[data-toast]').forEach(function (el) {
+    if (!toastStack) return;
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + el.getAttribute('data-toast');
+    toast.textContent = el.textContent;
+    toastStack.appendChild(toast);
+    setTimeout(function () { toast.remove(); }, 4000);
+  });
+
+  function readJson(id) {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    try { return JSON.parse(el.textContent || 'null'); } catch { return null; }
+  }
+
+  function chartColor() {
+    return getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#0d7a55';
+  }
+
+  function makeChart(canvasId, config) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || typeof Chart === 'undefined') return;
+    const brand = chartColor();
+    new Chart(canvas, {
+      type: config.type || 'line',
+      data: {
+        labels: config.labels,
+        datasets: config.datasets.map(function (ds, index) {
+          const colors = [brand, '#64748b', '#dc2626', '#d97706'];
+          const color = ds.color || colors[index % colors.length];
+          return {
+            label: ds.label,
+            data: ds.data,
+            borderColor: color,
+            backgroundColor: ds.fill === false ? color : color + '33',
+            tension: 0.3,
+            fill: ds.fill !== false && config.type !== 'bar',
+            borderWidth: 2,
+            pointRadius: 2,
+          };
+        }),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: config.datasets.length > 1 } },
+        scales: config.type === 'doughnut' ? {} : {
+          x: { grid: { display: false } },
+          y: { beginAtZero: true, ticks: { precision: 0 } },
+        },
+      },
+    });
+  }
+
+  const adminCharts = readJson('adminChartData');
+  if (adminCharts) {
+    makeChart('chartVerifications', {
+      labels: adminCharts.labels,
+      datasets: [{ label: 'Verifications', data: adminCharts.verifications }],
+    });
+    makeChart('chartOutcome', {
+      labels: adminCharts.labels,
+      datasets: [
+        { label: 'Verified', data: adminCharts.verified },
+        { label: 'Failed', data: adminCharts.failed, color: '#dc2626' },
+      ],
+    });
+    makeChart('chartUsage', {
+      labels: adminCharts.labels,
+      datasets: [{ label: 'API requests', data: adminCharts.usage }],
+    });
+    makeChart('chartCredits', {
+      labels: adminCharts.labels,
+      datasets: [{ label: 'Credits used', data: adminCharts.credits }],
+    });
+    makeChart('chartProviders', {
+      type: 'bar',
+      labels: (adminCharts.providers || []).map(function (p) { return p.name; }),
+      datasets: [{ label: 'Verifications', data: (adminCharts.providers || []).map(function (p) { return p.count; }), fill: false }],
+    });
+  }
+
+  const usageCharts = readJson('usageChartData');
+  if (usageCharts) {
+    makeChart('chartUsage', {
+      labels: usageCharts.labels,
+      datasets: [{ label: 'Requests', data: usageCharts.requests }],
+    });
+    makeChart('chartOutcome', {
+      labels: usageCharts.labels,
+      datasets: [
+        { label: 'Success', data: usageCharts.success },
+        { label: 'Failed', data: usageCharts.failed, color: '#dc2626' },
+      ],
+    });
+  }
+
+  const subscriberCharts = readJson('subscriberChartData');
+  if (subscriberCharts) {
+    makeChart('chartSubscriberVerifications', {
+      labels: subscriberCharts.labels,
+      datasets: [{ label: 'Verifications', data: subscriberCharts.verifications }],
+    });
+    makeChart('chartSubscriberUsage', {
+      labels: subscriberCharts.labels,
+      datasets: [{ label: 'API requests', data: subscriberCharts.requests }],
+    });
+  }
+})();

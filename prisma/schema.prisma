@@ -1,0 +1,665 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ApiKeyStatus {
+  ACTIVE
+  LOCKED
+  DISABLED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  FAILED
+  NOT_FOUND
+  DUPLICATE
+}
+
+enum VerificationAttemptStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  TIMEOUT
+  NOT_FOUND
+}
+
+enum CreditTransactionType {
+  PURCHASE
+  VERIFICATION
+  REFUND
+  BONUS
+  ADJUSTMENT
+}
+
+enum AuditAction {
+  USER_CREATED
+  USER_UPDATED
+  USER_DISABLED
+
+  API_KEY_CREATED
+  API_KEY_LOCKED
+  API_KEY_DISABLED
+
+  CREDITS_ADDED
+  CREDITS_DEDUCTED
+  CREDITS_REFUNDED
+
+  VERIFICATION_CREATED
+  VERIFICATION_VIEWED
+  VERIFICATION_DELETED
+
+  PROVIDER_CREATED
+  PROVIDER_UPDATED
+  PROVIDER_ENABLED
+  PROVIDER_DISABLED
+
+  PAYMENT_CREATED
+  PAYMENT_SUBMITTED
+  PAYMENT_PAID
+  PAYMENT_REJECTED
+  PAYMENT_CANCELLED
+}
+
+enum PaymentOrderKind {
+  PLAN
+  CREDIT_PACK
+}
+
+enum PaymentOrderStatus {
+  AWAITING_PAYMENT
+  SUBMITTED
+  PAID
+  REJECTED
+  CANCELLED
+}
+
+enum PaymentVerificationMode {
+  MANUAL
+  AUTO
+}
+
+
+// ============================================================
+// USER
+// ============================================================
+
+model User {
+  id           String           @id @default(uuid())
+  email        String           @unique
+  passwordHash String
+  name         String
+
+  role         UserRole         @default(USER)
+  isActive     Boolean          @default(true)
+
+  // Plan catalog code (Plan.code) — managed in admin, not a fixed enum
+  plan         String           @default("FREE")
+
+  monthlyLimit Int              @default(100)
+  credits      Int              @default(100)
+
+  // Radar — self-imposed monitoring & guardrails (null = off)
+  radarDailyLimit     Int?
+  radarMonthlyLimit   Int?
+  radarWarnPercent    Int       @default(80)
+  verificationsPaused Boolean   @default(false)
+
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  // Relations
+  apiKeys            ApiKey[]
+  verifications      Verification[]
+  creditTransactions CreditTransaction[]
+  apiUsages          ApiUsage[]
+  auditLogs          AuditLog[]
+  paymentOrders      PaymentOrder[]
+  reviewedPayments   PaymentOrder[] @relation("PaymentReviewer")
+
+  @@index([isActive])
+  @@index([plan])
+}
+
+
+// ============================================================
+// API KEYS
+// ============================================================
+
+model ApiKey {
+  id         String       @id @default(uuid())
+
+  name       String
+
+  // We NEVER store the original API key.
+  // Only the hash and a safe prefix are stored.
+  keyHash    String       @unique
+  keyPrefix  String
+
+  status     ApiKeyStatus @default(ACTIVE)
+
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  // Relations
+  verifications Verification[]
+  apiUsages     ApiUsage[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+
+// ============================================================
+// PAYMENT PROVIDERS
+// ============================================================
+//
+// Providers are database records instead of an enum.
+//
+// This allows the admin system to enable/disable providers
+// without changing the Prisma schema.
+//
+// Examples:
+//
+// CBE
+// TELEBIRR
+// CBE_BIRR
+// DASHEN
+// BOA
+// AWASH
+// MPESA
+//
+// Provider credentials should NOT be stored here as plain text.
+// Keep secrets in environment variables or a proper secret store.
+// ============================================================
+
+model Provider {
+  id          String   @id @default(uuid())
+
+  code        String   @unique
+  name        String
+
+  isActive    Boolean  @default(true)
+
+  // Lower number = higher priority
+  priority    Int      @default(100)
+
+  // Maximum time allowed for provider requests
+  timeoutMs   Int      @default(10000)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  verifications Verification[]
+  attempts      VerificationAttempt[]
+  apiUsages     ApiUsage[]
+  webhookEvents WebhookEvent[]
+
+  @@index([isActive, priority])
+}
+
+
+// ============================================================
+// VERIFICATION
+// ============================================================
+//
+// Main record for:
+//
+// POST /api/verify
+//
+// One Verification represents one payment verification request.
+// ============================================================
+
+model Verification {
+  id          String             @id @default(uuid())
+
+  // Unique ID generated by our API
+  requestId   String             @unique @default(uuid())
+
+  // Customer who made the request
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  // API key used for this request
+  apiKeyId    String?
+  apiKey      ApiKey?            @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+
+  // Provider used for this verification
+  providerId  String
+  provider    Provider           @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  // Payment reference / transaction ID
+  reference   String
+
+  // Final result
+  status      VerificationStatus @default(PENDING)
+
+  // Payment information
+  amount          Decimal?       @db.Decimal(18, 2)
+  currency        String         @default("ETB")
+
+  sender          String?
+  receiver        String?
+
+  transactionDate DateTime?
+  merchantAccount String?
+
+  // Risk information
+  riskScore       Int?
+  riskFlags       Json           @default("[]")
+
+  // Provider response
+  rawResponse     Json?
+
+  // Final error information
+  errorCode       String?
+  errorMessage    String?
+
+  // Total request processing time
+  responseTimeMs  Int?
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  // Relations
+  attempts           VerificationAttempt[]
+  creditTransactions CreditTransaction[]
+
+  @@unique([providerId, reference])
+  @@index([userId, createdAt])
+  @@index([providerId, status])
+  @@index([reference])
+}
+
+
+// ============================================================
+// VERIFICATION ATTEMPTS
+// ============================================================
+//
+// One verification can have multiple provider attempts.
+//
+// Example:
+//
+// Attempt 1 -> CBE      -> TIMEOUT
+// Attempt 2 -> CBE      -> FAILED
+// Attempt 3 -> Telebirr -> SUCCESS
+//
+// This gives us a complete history.
+// ============================================================
+
+model VerificationAttempt {
+  id             String                    @id @default(uuid())
+
+  verificationId String
+  verification   Verification              @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  providerId     String
+  provider       Provider                  @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  status         VerificationAttemptStatus @default(PENDING)
+
+  startedAt      DateTime                  @default(now())
+  completedAt    DateTime?
+
+  responseTimeMs Int?
+
+  errorCode      String?
+  errorMessage   String?
+
+  rawResponse    Json?
+
+  createdAt      DateTime                  @default(now())
+
+  @@index([verificationId])
+  @@index([providerId, status])
+  @@index([createdAt])
+}
+
+
+// ============================================================
+// CREDIT TRANSACTIONS
+// ============================================================
+//
+// User.credits contains the current balance.
+//
+// This table stores the complete credit history.
+//
+// Example:
+//
+// +1000 PURCHASE
+// -1    VERIFICATION
+// -1    VERIFICATION
+// +1    REFUND
+//
+// balanceBefore and balanceAfter make the ledger auditable.
+// ============================================================
+
+model CreditTransaction {
+  id             String                @id @default(uuid())
+
+  userId         String
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  type           CreditTransactionType
+
+  // Positive or negative credit change
+  amount         Int
+
+  balanceBefore  Int
+  balanceAfter   Int
+
+  description    String?
+
+  // Optional verification that caused this transaction
+  verificationId String?
+  verification   Verification?         @relation(fields: [verificationId], references: [id], onDelete: SetNull)
+
+  createdAt      DateTime              @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type])
+  @@index([verificationId])
+}
+
+
+// ============================================================
+// API USAGE
+// ============================================================
+//
+// Stores API request information.
+//
+// Useful for:
+//
+// - Dashboard statistics
+// - Billing
+// - Rate-limit monitoring
+// - Debugging
+// - Customer reports
+// ============================================================
+
+model ApiUsage {
+  id             String     @id @default(uuid())
+
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  apiKeyId       String?
+  apiKey         ApiKey?    @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+
+  requestId      String?
+
+  endpoint       String
+  method         String
+
+  providerId     String?
+  provider       Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  statusCode     Int
+  responseTimeMs Int?
+
+  ipAddress      String?
+  userAgent      String?
+
+  createdAt      DateTime   @default(now())
+
+  @@index([userId, createdAt])
+  @@index([apiKeyId, createdAt])
+  @@index([providerId, createdAt])
+  @@index([statusCode])
+  @@index([requestId])
+}
+
+
+// ============================================================
+// AUDIT LOG
+// ============================================================
+//
+// Records important administrative actions.
+//
+// Examples:
+//
+// ADMIN created API key
+// ADMIN added credits
+// ADMIN disabled user
+// ADMIN disabled provider
+//
+// actorUserId is optional because some events can be generated
+// automatically by the system.
+// ============================================================
+
+model AuditLog {
+  id           String      @id @default(uuid())
+
+  actorUserId  String?
+  actor        User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  action       AuditAction
+
+  // What was affected
+  targetType   String?
+  targetId     String?
+
+  description  String?
+
+  ipAddress    String?
+  userAgent    String?
+
+  metadata     Json?
+
+  createdAt    DateTime    @default(now())
+
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+}
+
+
+// ============================================================
+// WEBHOOK EVENTS
+// ============================================================
+//
+// Some providers may eventually send webhooks/callbacks.
+//
+// This table gives us:
+//
+// - Duplicate protection
+// - Processing history
+// - Debugging
+// - Retry support
+// ============================================================
+
+model WebhookEvent {
+  id              String    @id @default(uuid())
+
+  providerId      String
+  provider        Provider  @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  // ID supplied by the provider.
+  // If unavailable, our application can generate a deterministic ID.
+  eventId         String
+
+  eventType       String?
+
+  payload         Json
+
+  signatureValid  Boolean   @default(false)
+
+  processed       Boolean   @default(false)
+  processedAt     DateTime?
+
+  errorMessage    String?
+
+  receivedAt      DateTime  @default(now())
+
+  @@unique([providerId, eventId])
+  @@index([providerId, receivedAt])
+  @@index([processed, receivedAt])
+}
+
+
+// ============================================================
+// CATALOG — plans & credit packs (admin-managed)
+// ============================================================
+
+model Plan {
+  id           String   @id @default(uuid())
+  code         String   @unique
+  label        String
+  monthlyLimit Int
+  priceEtb     Int      @default(0)
+  description  String?  @db.Text
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  isDefault    Boolean  @default(false)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model CreditPack {
+  id        String   @id @default(uuid())
+  label     String
+  credits   Int
+  priceEtb  Int
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+// ============================================================
+// CMS — global marketing page content & media
+// ============================================================
+
+model SiteContent {
+  id                String   @id @default("default")
+  brandName         String   @default("Maraki Pay")
+  brandMark         String   @default("MP")
+  metaDescription   String   @db.Text
+
+  heroBrandSignal   String
+  heroHeadline      String   @db.Text
+  heroLead          String   @db.Text
+  heroPrimaryCta    String   @default("Start free")
+  heroSecondaryCta  String   @default("Read the docs")
+  heroImageUrl      String?
+  showReceiptCard   Boolean  @default(true)
+
+  providersLabel    String   @default("Supported banks & wallets")
+
+  fraudTitle        String   @db.Text
+  fraudBody         String   @db.Text
+
+  apiTitle          String   @db.Text
+  apiBody           String   @db.Text
+
+  dxTitle           String   @db.Text
+  dxBody            String   @db.Text
+
+  closeTitle        String   @db.Text
+  closeBody         String   @db.Text
+  closePrimaryCta   String   @default("Create free account")
+  closeSecondaryCta String   @default("See pricing")
+
+  footerTagline     String   @db.Text
+
+  updatedAt         DateTime @updatedAt
+  createdAt         DateTime @default(now())
+}
+
+model SiteMedia {
+  id           String   @id @default(uuid())
+  filename     String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  url          String
+  alt          String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// ============================================================
+// BILLING — payment methods & orders
+// ============================================================
+
+model PaymentMethod {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  label         String
+  instructions  String   @db.Text
+  accountName   String?
+  accountNumber String?
+  qrImageUrl    String?
+  /// Optional provider code for auto-verify (e.g. TELEBIRR, CBE)
+  providerCode      String?
+  verificationMode  PaymentVerificationMode @default(MANUAL)
+  sortOrder         Int      @default(0)
+  isActive      Boolean  @default(true)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orders        PaymentOrder[]
+
+  @@index([isActive, sortOrder])
+}
+
+model PaymentOrder {
+  id               String             @id @default(uuid())
+  userId           String
+  methodId         String?
+
+  kind             PaymentOrderKind
+  status           PaymentOrderStatus @default(AWAITING_PAYMENT)
+
+  planCode         String?
+  creditPackId     String?
+  amountEtb        Int
+  label            String
+
+  paymentReference String?
+  adminNote        String?            @db.Text
+  autoVerifyNote   String?            @db.Text
+  paidAt           DateTime?
+  reviewedById     String?
+
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  method           PaymentMethod?     @relation(fields: [methodId], references: [id], onDelete: SetNull)
+  reviewedBy       User?              @relation("PaymentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([methodId])
+}

@@ -1,0 +1,119 @@
+<%- include('../../partials/app-shell-start') %>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Configured providers</h2>
+    <button type="button" class="btn btn-sm" data-open-modal="providerFormModal" data-mode="create">Add provider</button>
+  </div>
+  <div class="panel-body flush">
+    <% if (providers.length === 0) { %>
+      <div class="empty"><p>No providers in the database yet.</p></div>
+    <% } else { %>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Code</th>
+              <th>Status</th>
+              <th>Priority</th>
+              <th>Timeout</th>
+              <th>Verifications</th>
+              <th>Last activity</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% providers.forEach(function (p) { %>
+              <tr>
+                <td><strong><%= p.name %></strong></td>
+                <td><code><%= p.code %></code></td>
+                <td><span class="badge badge-<%= p.isActive ? 'ok' : 'off' %>"><%= p.isActive ? 'Active' : 'Disabled' %></span></td>
+                <td><%= p.priority %></td>
+                <td><%= formatNumber(p.timeoutMs) %> ms</td>
+                <td><%= formatNumber(p._count.verifications) %></td>
+                <td><%= p.verifications[0] ? formatDate(p.verifications[0].createdAt) : '—' %></td>
+                <td>
+                  <div class="table-actions">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline"
+                      data-open-modal="providerFormModal"
+                      data-mode="edit"
+                      data-id="<%= p.id %>"
+                      data-code="<%= p.code %>"
+                      data-name="<%= p.name %>"
+                      data-priority="<%= p.priority %>"
+                      data-timeout-ms="<%= p.timeoutMs %>"
+                    >Edit</button>
+                    <button
+                      type="button"
+                      class="btn btn-sm <%= p.isActive ? 'btn-ghost-danger' : 'btn-outline' %>"
+                      data-open-modal="providerToggleModal"
+                      data-id="<%= p.id %>"
+                      data-name="<%= p.name %>"
+                      data-enable="<%= p.isActive ? 'false' : 'true' %>"
+                    ><%= p.isActive ? 'Disable' : 'Enable' %></button>
+                  </div>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<div class="modal-bg" id="providerFormModal">
+  <div class="modal-box modal-box-md">
+    <div class="modal-head">
+      <h3 id="providerFormTitle">Add provider</h3>
+      <button type="button" class="modal-close" data-close-modal="providerFormModal" aria-label="Close">&times;</button>
+    </div>
+    <form method="POST" action="/admin/providers" id="providerForm">
+      <div class="form-group" id="providerCodeGroup">
+        <label>Code</label>
+        <input class="input" name="code" id="providerCode" placeholder="CBE" required>
+        <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">Stable identifier used by the API. Set once on create.</p>
+      </div>
+      <div class="form-group">
+        <label>Display name</label>
+        <input class="input" name="name" id="providerName" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Priority</label>
+          <input class="input" type="number" name="priority" id="providerPriority" value="100">
+        </div>
+        <div class="form-group">
+          <label>Timeout (ms)</label>
+          <input class="input" type="number" name="timeoutMs" id="providerTimeoutMs" value="10000" min="1000">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="submit" id="providerFormSubmit">Add provider</button>
+        <button class="btn btn-outline" type="button" data-close-modal="providerFormModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-bg" id="providerToggleModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="providerToggleTitle">Disable provider</h3>
+      <button type="button" class="modal-close" data-close-modal="providerToggleModal" aria-label="Close">&times;</button>
+    </div>
+    <p id="providerToggleMessage"></p>
+    <form method="POST" action="#" id="providerToggleForm">
+      <input type="hidden" name="enable" id="providerToggleEnable" value="false">
+      <div class="modal-actions">
+        <button class="btn" type="submit" id="providerToggleSubmit">Confirm</button>
+        <button class="btn btn-outline" type="button" data-close-modal="providerToggleModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('../../partials/app-shell-end') %>

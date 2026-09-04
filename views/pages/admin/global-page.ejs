@@ -1,0 +1,254 @@
+<%- include('../../partials/app-shell-start') %>
+
+<div class="panel" style="margin-bottom:1rem">
+  <div class="panel-head">
+    <h2>Public site</h2>
+    <a href="/" class="btn btn-sm btn-outline" target="_blank" rel="noopener">Preview home →</a>
+  </div>
+  <div class="panel-body">
+    <p class="muted">Edit brand, hero copy, section text, and hero photo. Changes apply on the public landing page immediately.</p>
+  </div>
+</div>
+
+<form method="POST" action="/admin/global-page" class="cms-form">
+  <div class="panel">
+    <div class="panel-head"><h2>Brand</h2></div>
+    <div class="panel-body">
+      <div class="form-grid">
+        <label class="field">
+          <span>Brand name</span>
+          <input class="input" name="brandName" value="<%= site.brandName %>" required maxlength="80">
+        </label>
+        <label class="field">
+          <span>Brand mark (2 letters)</span>
+          <input class="input" name="brandMark" value="<%= site.brandMark %>" required maxlength="8">
+        </label>
+        <label class="field field-span">
+          <span>Meta description</span>
+          <textarea class="input" name="metaDescription" rows="2" maxlength="400"><%= site.metaDescription %></textarea>
+        </label>
+        <label class="field field-span">
+          <span>Footer tagline</span>
+          <input class="input" name="footerTagline" value="<%= site.footerTagline %>" maxlength="240">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Hero</h2></div>
+    <div class="panel-body">
+      <div class="form-grid">
+        <label class="field">
+          <span>Brand signal</span>
+          <input class="input" name="heroBrandSignal" value="<%= site.heroBrandSignal %>" maxlength="80">
+        </label>
+        <label class="field field-span">
+          <span>Headline</span>
+          <input class="input" name="heroHeadline" value="<%= site.heroHeadline %>" maxlength="240">
+        </label>
+        <label class="field field-span">
+          <span>Supporting text</span>
+          <textarea class="input" name="heroLead" rows="3" maxlength="600"><%= site.heroLead %></textarea>
+        </label>
+        <label class="field">
+          <span>Primary CTA</span>
+          <input class="input" name="heroPrimaryCta" value="<%= site.heroPrimaryCta %>" maxlength="60">
+        </label>
+        <label class="field">
+          <span>Secondary CTA</span>
+          <input class="input" name="heroSecondaryCta" value="<%= site.heroSecondaryCta %>" maxlength="60">
+        </label>
+        <label class="field field-span">
+          <span>Hero image URL</span>
+          <input class="input" name="heroImageUrl" value="<%= site.heroImageUrl || '' %>" placeholder="https://… or /uploads/…" maxlength="800">
+        </label>
+        <label class="field check-field">
+          <input type="checkbox" name="showReceiptCard" value="true" <%= site.showReceiptCard ? 'checked' : '' %>>
+          <span>Show receipt demo card (when no hero image, or beside it)</span>
+        </label>
+        <label class="field check-field">
+          <input type="checkbox" name="clearHeroImage" value="true">
+          <span>Clear hero image</span>
+        </label>
+      </div>
+      <% if (site.heroImageUrl) { %>
+        <div class="cms-hero-preview">
+          <img src="<%= site.heroImageUrl %>" alt="Current hero">
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Sections</h2></div>
+    <div class="panel-body">
+      <div class="form-grid">
+        <label class="field field-span">
+          <span>Providers rail label</span>
+          <input class="input" name="providersLabel" value="<%= site.providersLabel %>" maxlength="120">
+        </label>
+
+        <label class="field field-span">
+          <span>Fraud section title</span>
+          <input class="input" name="fraudTitle" value="<%= site.fraudTitle %>" maxlength="240">
+        </label>
+        <label class="field field-span">
+          <span>Fraud section body</span>
+          <textarea class="input" name="fraudBody" rows="3" maxlength="800"><%= site.fraudBody %></textarea>
+        </label>
+
+        <label class="field field-span">
+          <span>API section title</span>
+          <input class="input" name="apiTitle" value="<%= site.apiTitle %>" maxlength="240">
+        </label>
+        <label class="field field-span">
+          <span>API section body</span>
+          <textarea class="input" name="apiBody" rows="3" maxlength="800"><%= site.apiBody %></textarea>
+        </label>
+
+        <label class="field field-span">
+          <span>DX section title</span>
+          <input class="input" name="dxTitle" value="<%= site.dxTitle %>" maxlength="240">
+        </label>
+        <label class="field field-span">
+          <span>DX section body</span>
+          <textarea class="input" name="dxBody" rows="3" maxlength="800"><%= site.dxBody %></textarea>
+        </label>
+
+        <label class="field field-span">
+          <span>Closing title</span>
+          <input class="input" name="closeTitle" value="<%= site.closeTitle %>" maxlength="240">
+        </label>
+        <label class="field field-span">
+          <span>Closing body</span>
+          <textarea class="input" name="closeBody" rows="2" maxlength="800"><%= site.closeBody %></textarea>
+        </label>
+        <label class="field">
+          <span>Closing primary CTA</span>
+          <input class="input" name="closePrimaryCta" value="<%= site.closePrimaryCta %>" maxlength="60">
+        </label>
+        <label class="field">
+          <span>Closing secondary CTA</span>
+          <input class="input" name="closeSecondaryCta" value="<%= site.closeSecondaryCta %>" maxlength="60">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="cms-save-bar">
+    <button type="submit" class="btn">Save global page</button>
+    <span class="muted">Last updated <%= formatDate(site.updatedAt) %></span>
+  </div>
+</form>
+
+<div class="panel" style="margin-top:1.5rem">
+  <div class="panel-head"><h2>Media library</h2></div>
+  <div class="panel-body">
+    <form method="POST" action="/admin/global-page/media" enctype="multipart/form-data" class="cms-upload-row">
+      <label class="field">
+        <span>Upload image</span>
+        <input class="input" type="file" name="image" accept="image/*" required>
+      </label>
+      <label class="field">
+        <span>Alt text</span>
+        <input class="input" name="alt" placeholder="Optional" maxlength="200">
+      </label>
+      <label class="field check-field" style="align-self:end">
+        <input type="checkbox" name="useAsHero" value="true">
+        <span>Use as hero image</span>
+      </label>
+      <button type="submit" class="btn" style="align-self:end">Upload</button>
+    </form>
+
+    <% if (media.length === 0) { %>
+      <div class="empty" style="margin-top:1rem"><p>No images yet. Upload a hero or marketing photo.</p></div>
+    <% } else { %>
+      <div class="cms-media-grid">
+        <% media.forEach(function (m) { %>
+          <article class="cms-media-card">
+            <img src="<%= m.url %>" alt="<%= m.alt || m.originalName %>">
+            <div class="cms-media-meta">
+              <strong><%= m.originalName %></strong>
+              <code><%= m.url %></code>
+              <div class="table-actions">
+                <form method="POST" action="/admin/global-page/hero-image">
+                  <input type="hidden" name="url" value="<%= m.url %>">
+                  <button type="submit" class="btn btn-sm btn-outline">Set as hero</button>
+                </form>
+                <form method="POST" action="/admin/global-page/media/<%= m.id %>/delete" data-confirm="Delete this image?">
+                  <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                </form>
+              </div>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<style>
+.cms-form .panel { margin-bottom: 1rem; }
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem 1rem;
+}
+.field { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
+.field .input { font-weight: 500; color: var(--text); }
+.field-span { grid-column: 1 / -1; }
+.check-field { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 500; }
+.check-field input { width: auto; }
+.cms-save-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.5rem 0 1rem;
+}
+.cms-hero-preview {
+  margin-top: 1rem;
+  max-width: 320px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.cms-hero-preview img { display: block; width: 100%; height: auto; }
+.cms-upload-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+.cms-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.85rem;
+  margin-top: 1rem;
+}
+.cms-media-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.cms-media-card img {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  display: block;
+  background: var(--bg);
+}
+.cms-media-meta {
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.cms-media-meta code { font-size: 0.72rem; word-break: break-all; color: var(--muted); }
+@media (max-width: 800px) {
+  .form-grid, .cms-upload-row { grid-template-columns: 1fr; }
+}
+</style>
+
+<%- include('../../partials/app-shell-end') %>

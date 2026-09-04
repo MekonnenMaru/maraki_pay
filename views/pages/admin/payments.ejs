@@ -1,0 +1,256 @@
+<%- include('../../partials/app-shell-start') %>
+
+<%
+  const activeTab = typeof tab === 'string' && tab ? tab : 'queue';
+%>
+
+<div class="tabs">
+  <button type="button" class="tab-btn <%= activeTab === 'queue' ? 'active' : '' %>" data-tab="queue">
+    Payment queue<% if (typeof openCount === 'number' && openCount > 0) { %> (<%= openCount %>)<% } %>
+  </button>
+  <button type="button" class="tab-btn <%= activeTab === 'methods' ? 'active' : '' %>" data-tab="methods">Payment methods</button>
+</div>
+
+<div class="tab-panel <%= activeTab === 'queue' ? 'active' : '' %>" data-tab-panel="queue">
+  <form class="filter-bar" method="GET" action="/admin/payments">
+    <input type="hidden" name="tab" value="queue">
+    <div class="filter-bar-row">
+      <input class="input input-compact input-grow" name="q" value="<%= filters.q || '' %>" placeholder="Search user, reference, or item">
+      <select class="input input-compact" name="status">
+        <option value="">Open queue</option>
+        <% ['SUBMITTED', 'AWAITING_PAYMENT', 'PAID', 'REJECTED', 'CANCELLED'].forEach(function (s) { %>
+          <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s.replace(/_/g, ' ') %></option>
+        <% }); %>
+      </select>
+      <button class="btn btn-sm" type="submit">Apply</button>
+      <% if (filters.q || filters.status) { %><a class="btn btn-sm btn-outline" href="/admin/payments?tab=queue">Clear</a><% } %>
+    </div>
+  </form>
+
+  <% if (typeof openCount === 'number' && openCount > 0 && !filters.status) { %>
+    <p class="muted" style="margin-bottom:0.75rem"><%= openCount.toLocaleString() %> open payment<%= openCount === 1 ? '' : 's' %> awaiting review.</p>
+  <% } %>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Payment orders</h2></div>
+    <div class="panel-body flush">
+      <% if (items.length === 0) { %>
+        <div class="empty"><p>No payment orders match this filter.</p></div>
+      <% } else { %>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>User</th>
+                <th>Amount</th>
+                <th>Method</th>
+                <th>Reference</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% items.forEach(function (o) { %>
+                <tr>
+                  <td>
+                    <strong><%= o.label %></strong>
+                    <div class="muted"><%= o.kind.replace('_', ' ') %></div>
+                  </td>
+                  <td>
+                    <a href="/admin/users/<%= o.user.id %>"><%= o.user.name %></a><br>
+                    <small><%= o.user.email %></small>
+                  </td>
+                  <td><%= o.amountEtb.toLocaleString() %> ETB</td>
+                  <td><%= o.method ? o.method.label : '—' %></td>
+                  <td>
+                    <% if (o.paymentReference) { %><code><%= o.paymentReference %></code><% } else { %>—<% } %>
+                  </td>
+                  <td>
+                    <span class="badge badge-<%= o.status === 'PAID' ? 'ok' : (o.status === 'SUBMITTED' ? 'warn' : (o.status === 'REJECTED' || o.status === 'CANCELLED' ? 'off' : 'muted')) %>">
+                      <%= o.status.replace(/_/g, ' ') %>
+                    </span>
+                  </td>
+                  <td><%= formatDate(o.createdAt) %></td>
+                  <td><a href="/admin/payments/<%= o.id %>" class="btn btn-sm btn-outline">Review</a></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+  <%- include('../../partials/pagination') %>
+</div>
+
+<div class="tab-panel <%= activeTab === 'methods' ? 'active' : '' %>" data-tab-panel="methods">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Payment methods</h2>
+      <button type="button" class="btn btn-sm" data-open-modal="methodFormModal" data-mode="create">Add method</button>
+    </div>
+    <div class="panel-body flush">
+      <% if (methods.length === 0) { %>
+        <div class="empty"><p>No payment methods yet. Defaults are seeded on server start.</p></div>
+      <% } else { %>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Label</th>
+                <th>Account</th>
+                <th>Provider</th>
+                <th>Verify</th>
+                <th>Sort</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% methods.forEach(function (m) { %>
+                <tr>
+                  <td><code><%= m.code %></code></td>
+                  <td><strong><%= m.label %></strong></td>
+                  <td>
+                    <% if (m.accountName || m.accountNumber) { %>
+                      <%= m.accountName || '—' %><br>
+                      <small><code><%= m.accountNumber || '' %></code></small>
+                    <% } else { %>
+                      <span class="muted">—</span>
+                    <% } %>
+                  </td>
+                  <td><%= m.providerCode || '—' %></td>
+                  <td>
+                    <span class="badge badge-<%= m.verificationMode === 'AUTO' ? 'ok' : 'muted' %>">
+                      <%= m.verificationMode === 'AUTO' ? 'Auto' : 'Manual' %>
+                    </span>
+                  </td>
+                  <td><%= m.sortOrder %></td>
+                  <td><span class="badge badge-<%= m.isActive ? 'ok' : 'off' %>"><%= m.isActive ? 'Active' : 'Inactive' %></span></td>
+                  <td>
+                    <div class="table-actions">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        data-open-modal="methodFormModal"
+                        data-mode="edit"
+                        data-id="<%= m.id %>"
+                        data-code="<%= m.code %>"
+                        data-label="<%= m.label %>"
+                        data-instructions="<%= m.instructions %>"
+                        data-account-name="<%= m.accountName || '' %>"
+                        data-account-number="<%= m.accountNumber || '' %>"
+                        data-qr-image-url="<%= m.qrImageUrl || '' %>"
+                        data-provider-code="<%= m.providerCode || '' %>"
+                        data-verification-mode="<%= m.verificationMode %>"
+                        data-sort-order="<%= m.sortOrder %>"
+                        data-active="<%= m.isActive ? '1' : '0' %>"
+                      >Edit</button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost-danger"
+                        data-open-modal="methodDeleteModal"
+                        data-id="<%= m.id %>"
+                        data-label="<%= m.label %>"
+                      >Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="methodFormModal">
+  <div class="modal-box modal-box-md">
+    <div class="modal-head">
+      <h3 id="methodFormTitle">Add payment method</h3>
+      <button type="button" class="modal-close" data-close-modal="methodFormModal" aria-label="Close">&times;</button>
+    </div>
+    <form method="POST" action="/admin/payment-methods" id="methodForm">
+      <div class="form-group" id="methodCodeGroup">
+        <label>Code</label>
+        <input class="input" name="code" id="methodCode" placeholder="TELEBIRR" required>
+        <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">Internal id for checkout. Cannot change after create.</p>
+      </div>
+      <div class="form-group">
+        <label>Label</label>
+        <input class="input" name="label" id="methodLabel" required placeholder="Telebirr">
+      </div>
+      <div class="form-group">
+        <label>Instructions</label>
+        <textarea class="input" name="instructions" id="methodInstructions" rows="4" placeholder="Tell subscribers how to pay…"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Account name</label>
+          <input class="input" name="accountName" id="methodAccountName" placeholder="Maraki Pay">
+        </div>
+        <div class="form-group">
+          <label>Account / phone number</label>
+          <input class="input" name="accountNumber" id="methodAccountNumber" placeholder="0911 000 000">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Linked provider</label>
+          <select class="input" name="providerCode" id="methodProviderCode">
+            <option value="">None</option>
+            <% providers.forEach(function (p) { %>
+              <option value="<%= p.code %>"><%= p.name %> (<%= p.code %>)</option>
+            <% }); %>
+          </select>
+          <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">Required for auto verify — uses the Maraki Pay verification API.</p>
+        </div>
+        <div class="form-group">
+          <label>Verification</label>
+          <select class="input" name="verificationMode" id="methodVerificationMode">
+            <option value="MANUAL">Manual review</option>
+            <option value="AUTO">Auto verify</option>
+          </select>
+          <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">Auto checks the reference against the linked provider when a subscriber submits payment.</p>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>QR image URL</label>
+        <input class="input" name="qrImageUrl" id="methodQrImageUrl" placeholder="/uploads/qr.png">
+      </div>
+      <div class="form-group">
+        <label>Sort order</label>
+        <input class="input" type="number" name="sortOrder" id="methodSortOrder" value="0" min="0">
+      </div>
+      <div class="form-group">
+        <label class="check-row"><input type="checkbox" name="isActive" id="methodIsActive" value="true" checked> Active</label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="submit" id="methodFormSubmit">Add method</button>
+        <button class="btn btn-outline" type="button" data-close-modal="methodFormModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-bg" id="methodDeleteModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Delete payment method</h3>
+      <button type="button" class="modal-close" data-close-modal="methodDeleteModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Permanently delete <strong id="methodDeleteName"></strong>? You cannot delete a method with open payment orders.</p>
+    <form method="POST" action="#" id="methodDeleteForm">
+      <div class="modal-actions">
+        <button class="btn btn-danger" type="submit">Delete permanently</button>
+        <button class="btn btn-outline" type="button" data-close-modal="methodDeleteModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('../../partials/app-shell-end') %>

@@ -1,0 +1,99 @@
+<%
+  const basePath = typeof usageBasePath !== 'undefined' ? usageBasePath : '/usage';
+  const isAdminUsage = !!showAdminUsage;
+  const hasAny = !!(filters.from || filters.to);
+%>
+
+<form class="filter-bar" method="GET" action="<%= basePath %>">
+  <div class="filter-bar-row">
+    <input class="input input-compact input-date" type="date" name="from" value="<%= filters.from || '' %>" title="From">
+    <input class="input input-compact input-date" type="date" name="to" value="<%= filters.to || '' %>" title="To">
+    <button class="btn btn-sm" type="submit">Apply</button>
+    <% if (hasAny) { %><a class="btn btn-sm btn-outline" href="<%= basePath %>">Clear</a><% } %>
+  </div>
+</form>
+
+<div class="kpi-grid">
+  <% if (isAdminUsage) { %>
+    <div class="kpi"><div class="lbl">Total requests</div><div class="num"><%= formatNumber(analytics.total) %></div></div>
+  <% } %>
+  <div class="kpi"><div class="lbl">Today</div><div class="num"><%= formatNumber(analytics.todayCount) %></div></div>
+  <div class="kpi"><div class="lbl">This month</div><div class="num"><%= formatNumber(analytics.monthCount) %></div></div>
+  <% if (!isAdminUsage) { %>
+    <div class="kpi"><div class="lbl">Monthly limit</div><div class="num"><%= formatNumber(profile.monthlyLimit) %></div></div>
+    <div class="kpi"><div class="lbl">Remaining limit</div><div class="num"><%= formatNumber(remainingLimit) %></div></div>
+  <% } %>
+  <div class="kpi"><div class="lbl">Successful</div><div class="num"><%= formatNumber(analytics.successCount) %></div></div>
+  <div class="kpi"><div class="lbl">Failed</div><div class="num"><%= formatNumber(analytics.failedCount) %></div></div>
+  <div class="kpi"><div class="lbl">Avg response</div><div class="num"><%= formatNumber(analytics.avgResponseTime) %> ms</div></div>
+</div>
+
+<% if (isAdminUsage) { %>
+  <div class="panel">
+    <div class="panel-head"><h2>Requests over time</h2></div>
+    <div class="panel-body"><canvas id="chartUsage" height="140"></canvas></div>
+  </div>
+<% } else { %>
+  <div class="split-grid">
+    <div class="panel">
+      <div class="panel-head"><h2>Requests per day</h2></div>
+      <div class="panel-body"><canvas id="chartUsage" height="140"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Success / failure</h2></div>
+      <div class="panel-body"><canvas id="chartOutcome" height="140"></canvas></div>
+    </div>
+  </div>
+<% } %>
+
+<div class="<%= isAdminUsage ? 'split-grid' : '' %>">
+  <div class="panel">
+    <div class="panel-head"><h2>By provider</h2></div>
+    <div class="panel-body flush">
+      <% if (analytics.byProvider.length === 0) { %><div class="empty"><p>No usage recorded yet.</p></div>
+      <% } else { %>
+      <table class="data-table">
+        <thead><tr><th>Provider</th><th>Requests</th></tr></thead>
+        <tbody>
+          <% analytics.byProvider.forEach(function (row) { %>
+            <tr><td><%= row.name %></td><td><%= formatNumber(row.count) %></td></tr>
+          <% }); %>
+        </tbody>
+      </table>
+      <% } %>
+    </div>
+  </div>
+  <% if (isAdminUsage) { %>
+    <div class="panel">
+      <div class="panel-head"><h2>By user</h2></div>
+      <div class="panel-body flush">
+        <table class="data-table">
+          <thead><tr><th>User</th><th>Requests</th></tr></thead>
+          <tbody>
+            <% analytics.byUser.forEach(function (row) { %>
+              <tr><td><%= row.name %><br><small><%= row.email %></small></td><td><%= formatNumber(row.count) %></td></tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% } %>
+</div>
+
+<% if (isAdminUsage) { %>
+  <div class="panel">
+    <div class="panel-head"><h2>By endpoint</h2></div>
+    <div class="panel-body flush">
+      <table class="data-table">
+        <thead><tr><th>Endpoint</th><th>Requests</th></tr></thead>
+        <tbody>
+          <% analytics.byEndpoint.forEach(function (row) { %>
+            <tr><td><code><%= row.endpoint %></code></td><td><%= formatNumber(row.count) %></td></tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% } %>
+
+<script type="application/json" id="usageChartData"><%- JSON.stringify(analytics.charts) %></script>

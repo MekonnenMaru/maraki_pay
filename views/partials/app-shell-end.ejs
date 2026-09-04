@@ -1,0 +1,92 @@
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="keyModal">
+  <div class="modal-box">
+    <h3>Your new API key</h3>
+    <p>Copy this key now. For security it won't be shown again after you close this window.</p>
+    <div class="key-box">
+      <input type="text" id="generatedKeyValue" readonly>
+      <button type="button" class="btn btn-sm" id="copyKeyBtn">Copy</button>
+    </div>
+    <button type="button" class="btn" id="closeKeyModal" style="width:100%">I've saved my key</button>
+  </div>
+</div>
+
+<% if (typeof layoutRole !== 'undefined' && layoutRole !== 'admin' && user) { %>
+<div class="modal-bg" id="profileModal">
+  <div class="modal-box modal-box-md">
+    <div class="modal-head">
+      <h3 id="profileModalTitle">Edit profile</h3>
+      <button type="button" class="modal-close" id="closeProfileModal" aria-label="Close">&times;</button>
+    </div>
+
+    <div id="profilePanel">
+      <form method="POST" action="/profile">
+        <input type="hidden" name="returnTo" class="js-return-to" value="">
+        <div class="form-group">
+          <label>Name</label>
+          <input class="input" type="text" name="name" value="<%= user.name %>" required minlength="2">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input class="input" type="email" name="email" value="<%= user.email %>" required>
+        </div>
+        <div class="modal-actions">
+          <button class="btn" type="submit">Save profile</button>
+          <button class="btn btn-outline" type="button" id="showPasswordPanel">Change password</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="passwordPanel" hidden>
+      <form method="POST" action="/profile/password">
+        <input type="hidden" name="returnTo" class="js-return-to" value="">
+        <div class="form-group">
+          <label>Current password</label>
+          <input class="input" type="password" name="currentPassword" required autocomplete="current-password">
+        </div>
+        <div class="form-group">
+          <label>New password</label>
+          <input class="input" type="password" name="password" required minlength="8" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label>Confirm new password</label>
+          <input class="input" type="password" name="confirmPassword" required minlength="8" autocomplete="new-password">
+        </div>
+        <div class="modal-actions">
+          <button class="btn" type="submit">Update password</button>
+          <button class="btn btn-outline" type="button" id="backToProfilePanel">Back</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<% } %>
+
+<% if (typeof layoutRole !== 'undefined' && user) { %>
+<div class="modal-bg" id="confirmActionModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="confirmActionTitle">Confirm</h3>
+      <button type="button" class="modal-close" data-close-modal="confirmActionModal" aria-label="Close">&times;</button>
+    </div>
+    <p id="confirmActionMessage"></p>
+    <form method="POST" action="#" id="confirmActionForm">
+      <input type="hidden" name="back" id="confirmActionBack" value="">
+      <div class="modal-actions">
+        <button class="btn" type="submit" id="confirmActionSubmit">Confirm</button>
+        <button class="btn btn-outline" type="button" data-close-modal="confirmActionModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+<% } %>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

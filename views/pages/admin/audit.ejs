@@ -1,0 +1,47 @@
+<%- include('../../partials/app-shell-start') %>
+
+<%
+  const hasMore = !!(filters.target || filters.from || filters.to);
+  const hasAny = !!(filters.user || filters.action || hasMore);
+%>
+<form class="filter-bar" method="GET" action="/admin/audit">
+  <div class="filter-bar-row">
+    <input class="input input-compact" name="user" value="<%= filters.user || '' %>" placeholder="Actor">
+    <input class="input input-compact" name="action" value="<%= filters.action || '' %>" placeholder="Action">
+    <button class="btn btn-sm" type="submit">Apply</button>
+    <button type="button" class="btn btn-sm btn-ghost" id="filterMoreToggle" aria-expanded="<%= hasMore ? 'true' : 'false' %>">
+      <%= hasMore ? 'Less' : 'More' %>
+    </button>
+    <% if (hasAny) { %><a class="btn btn-sm btn-outline" href="/admin/audit">Clear</a><% } %>
+  </div>
+  <div class="filter-bar-more <%= hasMore ? 'open' : '' %>" id="filterMore">
+    <input class="input input-compact" name="target" value="<%= filters.target || '' %>" placeholder="Target">
+    <input class="input input-compact input-date" type="date" name="from" value="<%= filters.from || '' %>" title="From">
+    <input class="input input-compact input-date" type="date" name="to" value="<%= filters.to || '' %>" title="To">
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-body flush">
+    <% if (items.length === 0) { %><div class="empty"><p>No audit events.</p></div>
+    <% } else { %>
+    <div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Actor</th><th>Action</th><th>Target</th><th>Description</th><th>IP</th><th>Date</th></tr></thead>
+      <tbody>
+        <% items.forEach(function (row) { %>
+          <tr>
+            <td><%= row.actor ? row.actor.name : 'System' %><% if (row.actor) { %><br><small><%= row.actor.email %></small><% } %></td>
+            <td><code><%= row.action %></code></td>
+            <td><%= row.targetType || '—' %><% if (row.targetId) { %><br><small><%= row.targetId.slice(0, 8) %>…</small><% } %></td>
+            <td><%= row.description || '—' %></td>
+            <td><%= row.ipAddress || '—' %></td>
+            <td><%= formatDate(row.createdAt) %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+    <% } %>
+  </div>
+</div>
+<%- include('../../partials/pagination') %>
+<%- include('../../partials/app-shell-end') %>

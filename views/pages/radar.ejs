@@ -1,0 +1,103 @@
+<%- include('../partials/app-shell-start') %>
+
+<% if (radar.verificationsPaused) { %>
+  <div class="alert alert-warn">
+    Verifications are paused. New checks are blocked until you resume below.
+  </div>
+<% } else if (radar.dailyHit || radar.monthlyHit) { %>
+  <div class="alert alert-warn">
+    A Radar guardrail is blocking new verifications.
+    <% if (radar.dailyHit) { %> Daily limit hit.<% } %>
+    <% if (radar.monthlyHit) { %> Monthly Radar limit hit.<% } %>
+  </div>
+<% } else if (radar.warning) { %>
+  <div class="alert alert-warn">
+    Usage is at or above your <%= radar.radarWarnPercent %>% warn threshold.
+    <% if (radar.nearDaily) { %> Daily <%= radar.dayPct %>% ·<% } %>
+    Monthly <%= radar.monthPct %>%
+  </div>
+<% } %>
+
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="lbl">Today</div>
+    <div class="num"><%= formatNumber(radar.usedToday) %><% if (radar.dailyCeiling != null) { %><span class="muted" style="font-size:0.85rem"> / <%= formatNumber(radar.dailyCeiling) %></span><% } %></div>
+    <% if (radar.dailyCeiling != null) { %>
+      <div class="progress-track"><div class="progress-fill" style="width:<%= Math.min(100, radar.dayPct) %>%"></div></div>
+    <% } else { %>
+      <div class="muted" style="font-size:0.78rem;margin-top:0.35rem">No daily Radar cap</div>
+    <% } %>
+  </div>
+  <div class="kpi">
+    <div class="lbl">This month (Radar ceiling)</div>
+    <div class="num"><%= formatNumber(radar.usedThisMonth) %><span class="muted" style="font-size:0.85rem"> / <%= formatNumber(radar.monthlyCeiling) %></span></div>
+    <div class="progress-track"><div class="progress-fill" style="width:<%= Math.min(100, radar.monthPct) %>%"></div></div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Plan quota</div>
+    <div class="num"><%= formatNumber(quota.effectiveLimit) %></div>
+    <div class="muted" style="font-size:0.78rem;margin-top:0.35rem">Plan <%= formatNumber(quota.planLimit) %><% if (quota.topUpThisMonth > 0) { %> + bought <%= formatNumber(quota.topUpThisMonth) %><% } %></div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Status</div>
+    <div class="num" style="font-size:1.1rem">
+      <% if (radar.verificationsPaused) { %><span class="badge badge-warn">Paused</span>
+      <% } else if (radar.blocked) { %><span class="badge badge-off">Blocked</span>
+      <% } else if (radar.warning) { %><span class="badge badge-warn">Watch</span>
+      <% } else { %><span class="badge badge-ok">Clear</span><% } %>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Guardrails</h2>
+    <span class="muted">Self-imposed caps — never raise your plan entitlement</span>
+  </div>
+  <div class="panel-body" style="max-width:520px">
+    <form method="POST" action="/radar">
+      <div class="form-group">
+        <label>Max verifications per day</label>
+        <input class="input" type="number" name="radarDailyLimit" min="1" step="1"
+          value="<%= radar.radarDailyLimit != null ? radar.radarDailyLimit : '' %>"
+          placeholder="Leave blank for no daily cap">
+        <p class="muted" style="margin-top:0.35rem;font-size:0.8rem">Blank = off. Cannot exceed plan quota.</p>
+      </div>
+      <div class="form-group">
+        <label>Max verifications per month</label>
+        <input class="input" type="number" name="radarMonthlyLimit" min="1" step="1"
+          value="<%= radar.radarMonthlyLimit != null ? radar.radarMonthlyLimit : '' %>"
+          placeholder="Leave blank to use plan quota only">
+        <p class="muted" style="margin-top:0.35rem;font-size:0.8rem">
+          Caps below your plan (<%= formatNumber(radar.planEffective) %> effective this month). Blank = plan only.
+        </p>
+      </div>
+      <div class="form-group">
+        <label>Warn when usage reaches (%)</label>
+        <input class="input" type="number" name="radarWarnPercent" min="1" max="100" step="1"
+          value="<%= radar.radarWarnPercent %>" required>
+      </div>
+      <div class="form-group">
+        <label class="check-row">
+          <input type="checkbox" name="verificationsPaused" value="true" <%= radar.verificationsPaused ? 'checked' : '' %>>
+          <span>Pause all verifications</span>
+        </label>
+        <p class="muted" style="margin-top:0.35rem;font-size:0.8rem">Emergency stop — API and dashboard verifies are blocked.</p>
+      </div>
+      <button class="btn" type="submit">Save Radar settings</button>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>How this differs from Subscription</h2></div>
+  <div class="panel-body">
+    <p class="muted" style="margin:0">
+      <a href="/subscription?tab=subscription">Subscription</a> sets what you pay for.
+      Radar sets optional safety ceilings under that entitlement.
+      <a href="/subscription?tab=credits">Credits</a> top up the current month when plan quota runs out.
+    </p>
+  </div>
+</div>
+
+<%- include('../partials/app-shell-end') %>

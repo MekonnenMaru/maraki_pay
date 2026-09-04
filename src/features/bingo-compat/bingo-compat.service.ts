@@ -1,0 +1,142 @@
+import { VerificationStatus } from '@prisma/client';
+import { detectProvider } from '../providers/providers';
+import { ProviderResult } from '../providers/provider.types';
+import { AppError } from '../../shared/utils/errors';
+import { verifyTransaction, VerifyContext } from '../verification/verification.service';
+
+export type BingoProvider =
+  | 'auto'
+  | 'cbe'
+  | 'telebirr'
+  | 'dashen'
+  | 'abyssinia'
+  | 'cbebirr'
+  | 'mpesa';
+
+export interface BingoVerifyInput {
+  reference: string;
+  suffix?: string;
+  accountSuffix?: string;
+  phoneNumber?: string;
+  provider?: BingoProvider;
+}
+
+function resolveProviderKey(input: BingoVerifyInput): string {
+  if (input.provider && input.provider !== 'auto') {
+    return input.provider;
+  }
+  return detectProvider(input.reference, {
+    suffix: input.suffix,
+    accountSuffix: input.accountSuffix,
+    phoneNumber: input.phoneNumber,
+  });
+}
+
+export function toBingoSuccessResponse(
+  providerKey: string,
+  reference: string,
+  result: ProviderResult,
+): Record<string, unknown> {
+  const amount = result.amount ?? 0;
+  const receiverName = result.receiverName ?? 'Mekonnen Maru';
+  const receiverAccount = result.receiver ?? '';
+
+  const base: Record<string, unknown> = {
+    success: true,
+    verified: true,
+    amount,
+    transactionAmount: amount,
+    verifiedAmount: amount,
+    reference,
+    provider: providerKey,
+    currency: result.currency,
+    senderName: result.sender,
+    payerName: result.sender,
+    receiverName,
+    creditedPartyName: receiverName,
+    creditedPartyAccountNo: receiverAccount,
+    receiverAccount,
+    transactionDate: result.transactionDate?.toISOString() ?? null,
+  };
+
+  if (providerKey === 'telebirr') {
+    base.settledAmount = amount;
+    base.totalPaidAmount = amount;
+    base.data = {
+      settledAmount: amount,
+      totalPaidAmount: amount,
+      creditedPartyName: receiverName,
+      creditedPartyAccountNo: receiverAccount,
+    };
+  }
+
+  if (providerKey === 'cbe' || providerKey === 'abyssinia') {
+    base.receiverAccount = receiverAccount;
+    base.receiver = receiverAccount;
+  }
+
+  return base;
+}
+
+export function toBingoErrorResponse(message: string, retryAfter?: number) {
+  const body: Record<string, unknown> = { success: false, error: message };
+  if (retryAfter) body.retryAfter = retryAfter;
+  return body;
+}
+
+export async function verifyForBingo(
+  userId: string,
+  input: BingoVerifyInput,
+  context: VerifyContext = {},
+) {
+  const providerKey = resolveProviderKey(input);
+
+  try {
+    const result = await verifyTransaction(
+      userId,
+      {
+        provider: providerKey,
+        reference: input.reference,
+        receiver: input.phoneNumber || undefined,
+      },
+      { ...context, endpoint: context.endpoint ?? '/verify' },
+    );
+
+    if (!result.verified) {
+      return {
+        status: 404,
+        body: toBingoErrorResponse('Payment could not be verified. Please check your reference and try again.'),
+      };
+    }
+
+    return {
+      status: 200,
+      body: toBingoSuccessResponse(providerKey, result.reference, {
+        verified: true,
+        status: VerificationStatus.VERIFIED,
+        amount: result.amount ?? undefined,
+        currency: result.currency,
+        sender: result.sender ?? undefined,
+        receiver: result.receiver ?? undefined,
+        receiverName: result.receiver ?? undefined,
+        transactionDate: result.transactionDate ? new Date(result.transactionDate) : undefined,
+      }),
+    };
+  } catch (err) {
+    if (err instanceof AppError) {
+      if (err.statusCode === 409) {
+        return { status: 409, body: toBingoErrorResponse(err.message) };
+      }
+      if (err.statusCode === 402 || err.message.includes('credits') || err.message.includes('limit')) {
+        return { status: 402, body: toBingoErrorResponse('No verifications left on your monthly quota') };
+      }
+      if (err.statusCode === 400) {
+        return { status: 400, body: toBingoErrorResponse(err.message) };
+      }
+    }
+    return {
+      status: 500,
+      body: toBingoErrorResponse('Payment could not be verified. Please check your reference and try again.'),
+    };
+  }
+}
