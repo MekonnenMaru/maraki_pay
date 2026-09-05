@@ -115,7 +115,7 @@ export async function ensureSampleMedia(client: PrismaClient | typeof prisma = p
   const preferredHero = SAMPLE_SITE_IMAGES[0].url;
   // Always prefer the face-forward local sample for demo installs
   // unless an admin already set a custom non-sample hero.
-  const sampleUrls = new Set(SAMPLE_SITE_IMAGES.map((s) => s.url));
+  const sampleUrls = new Set<string>(SAMPLE_SITE_IMAGES.map((s) => s.url));
   const knownLegacy = [
     'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1400&q=80',
     'https://images.unsplash.com/photo-1556745757-8d76bdb6984b?auto=format&fit=crop&w=1400&q=80',
