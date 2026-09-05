@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= title %> | Maraki Pay</title>
+  <link rel="icon" href="/img/brand/maraki-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/img/brand/maraki-logo-full.png">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +21,7 @@
 <body>
   <nav class="public-nav">
     <a href="/" class="brand">
-      <span class="brand-mark">MP</span>
+      <%- include('brand-icon') %>
       Maraki<em>Pay</em>
     </a>
     <div class="public-links">

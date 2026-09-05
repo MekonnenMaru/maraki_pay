@@ -2,7 +2,7 @@
   <footer class="landing-footer">
     <div class="landing-footer-inner">
       <div class="landing-footer-brand">
-        <span class="brand-mark"><%= typeof site !== 'undefined' && site ? site.brandMark : 'MP' %></span>
+        <%- include('brand-icon') %>
         <div>
           <strong><%= typeof site !== 'undefined' && site ? site.brandName : 'Maraki Pay' %></strong>
           <p><%= typeof site !== 'undefined' && site ? site.footerTagline : 'Ethiopian payment verification for builders and businesses.' %></p>

@@ -538,4 +538,43 @@
       datasets: [{ label: 'API requests', data: subscriberCharts.requests }],
     });
   }
+
+  document.querySelectorAll('pre.landing-code, pre.code').forEach(function (pre) {
+    if (pre.closest('.code-block')) return;
+
+    var wrap = document.createElement('div');
+    wrap.className = 'code-block';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy-btn';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.textContent = 'Copy';
+    wrap.insertBefore(btn, pre);
+
+    btn.addEventListener('click', async function () {
+      var text = pre.innerText || pre.textContent || '';
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (_err) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      btn.textContent = 'Copied';
+      btn.classList.add('is-copied');
+      setTimeout(function () {
+        btn.textContent = 'Copy';
+        btn.classList.remove('is-copied');
+      }, 2000);
+    });
+  });
 })();

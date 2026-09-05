@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= title %> | <%= typeof site !== 'undefined' && site ? site.brandName : 'Maraki Pay' %></title>
   <meta name="description" content="<%= typeof site !== 'undefined' && site ? site.metaDescription : 'Maraki Pay — verify Ethiopian bank and wallet payments with one API.' %>">
+  <link rel="icon" href="/img/brand/maraki-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/img/brand/maraki-logo-full.png">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,7 +23,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="landing-nav">
     <a href="/" class="landing-brand" aria-label="<%= typeof site !== 'undefined' && site ? site.brandName : 'Maraki Pay' %> home">
-      <span class="brand-mark"><%= typeof site !== 'undefined' && site ? site.brandMark : 'MP' %></span>
+      <%- include('brand-icon') %>
       <% const brand = typeof site !== 'undefined' && site ? site.brandName : 'Maraki Pay';
          const payIdx = brand.toLowerCase().lastIndexOf(' pay');
          const brandMain = payIdx > 0 ? brand.slice(0, payIdx) : brand;

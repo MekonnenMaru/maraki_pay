@@ -29,6 +29,7 @@ import {
 } from '../credits/credit.service';
 import { getUsageAnalytics } from '../usage/usage.service';
 import { listProvidersFromDb } from '../providers/provider.service';
+import { attachProviderLogos } from '../providers/provider-logos';
 import { getRadarStatus, updateRadarSettings } from '../radar/radar.service';
 import {
   listPlans,
@@ -90,7 +91,7 @@ export async function home(req: Request, res: Response) {
   res.render('pages/home', {
     title: 'Home',
     user: req.user ?? null,
-    providers,
+    providers: attachProviderLogos(providers),
     site,
     host: `${req.protocol}://${req.get('host')}`,
   });

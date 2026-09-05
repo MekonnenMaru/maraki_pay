@@ -6,20 +6,6 @@
     <div class="landing-hero-orb landing-hero-orb-b"></div>
     <div class="landing-hero-grid"></div>
   </div>
-  <div class="landing-hero-content">
-    <p class="landing-brand-signal"><%= site.heroBrandSignal %></p>
-    <h1><%= site.heroHeadline %></h1>
-    <p class="landing-hero-lead"><%= site.heroLead %></p>
-    <div class="landing-hero-actions">
-      <% if (!user) { %>
-        <a href="/register" class="btn"><%= site.heroPrimaryCta %></a>
-        <a href="/docs" class="btn btn-outline"><%= site.heroSecondaryCta %></a>
-      <% } else { %>
-        <a href="/verify" class="btn">Verify a payment</a>
-        <a href="/dashboard" class="btn btn-outline">Open dashboard</a>
-      <% } %>
-    </div>
-  </div>
   <div class="landing-hero-visual" aria-hidden="true">
     <% if (site.heroImageUrl) { %>
       <div class="landing-hero-stage">
@@ -40,7 +26,7 @@
         </div>
       </div>
     <% } else if (site.showReceiptCard) { %>
-      <div class="landing-receipt">
+      <div class="landing-receipt landing-receipt-hero">
         <div class="landing-receipt-top">
           <span>Live check</span>
           <span class="landing-receipt-status">VERIFIED</span>
@@ -52,18 +38,28 @@
       </div>
     <% } %>
   </div>
+  <div class="landing-hero-content">
+    <p class="landing-brand-signal"><%= site.heroBrandSignal %></p>
+    <h1><%= site.heroHeadline %></h1>
+    <p class="landing-hero-lead"><%= site.heroLead %></p>
+    <div class="landing-hero-actions">
+      <% if (!user) { %>
+        <a href="/register" class="btn"><%= site.heroPrimaryCta %></a>
+        <a href="/docs" class="btn btn-outline"><%= site.heroSecondaryCta %></a>
+      <% } else { %>
+        <a href="/verify" class="btn">Verify a payment</a>
+        <a href="/dashboard" class="btn btn-outline">Open dashboard</a>
+      <% } %>
+    </div>
+  </div>
 </section>
 
 <section class="landing-rail" aria-label="Supported providers">
   <p class="landing-rail-label"><%= site.providersLabel %></p>
   <div class="landing-marquee">
     <div class="landing-marquee-track">
-      <% providers.forEach(function(p) { %>
-        <span class="landing-provider"><%= p.name %></span>
-      <% }); %>
-      <% providers.forEach(function(p) { %>
-        <span class="landing-provider" aria-hidden="true"><%= p.name %></span>
-      <% }); %>
+      <%- include('../partials/landing-provider-tile') %>
+      <%- include('../partials/landing-provider-tile', { ariaHidden: true }) %>
     </div>
   </div>
 </section>

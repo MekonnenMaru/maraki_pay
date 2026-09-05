@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+  <path
+    d="M36 7.25 55.75 15.35V35.1c0 12.35-19.75 23.65-19.75 23.65S16.25 47.45 16.25 35.1V15.35L36 7.25Z"
+    stroke="#0d7a55"
+    stroke-width="3.15"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M24.75 28.75V43.25M24.75 28.75 32.35 39.85 35.85 34.35M35.85 34.35 39.35 28.75M39.35 28.75V43.25M39.35 28.75h7.15a5.35 5.35 0 1 1 0 10.7h-7.15"
+    stroke="#0d7a55"
+    stroke-width="3.15"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M52.15 32.15 58.85 38.85 66.15 24.85"
+    stroke="#0d7a55"
+    stroke-width="3.15"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

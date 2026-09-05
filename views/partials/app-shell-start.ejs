@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= title %> | Maraki Pay</title>
+  <link rel="icon" href="/img/brand/maraki-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/img/brand/maraki-logo-full.png">
   <link rel="stylesheet" href="/css/style.css">
   <script>
     (function () {
@@ -18,7 +20,7 @@
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
-      <div class="brand-mark">MP</div>
+      <%- include('brand-icon') %>
       <div class="sidebar-title">
         <strong>Maraki Pay</strong>
         <small><%= layoutRole === 'admin' ? 'Admin Console' : 'Subscriber Portal' %></small>

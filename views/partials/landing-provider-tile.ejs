@@ -1,0 +1,10 @@
+<% const hidden = typeof ariaHidden !== 'undefined' && ariaHidden; %>
+<% providers.forEach(function(p) { %>
+  <span class="landing-provider"<% if (hidden) { %> aria-hidden="true"<% } %>>
+    <% if (p.logoUrl) { %>
+      <img src="<%= p.logoUrl %>" alt="<%= hidden ? '' : p.name %>" width="32" height="32" loading="lazy" class="landing-provider-logo"<% if (hidden) { %> aria-hidden="true"<% } %>>
+    <% } else { %>
+      <span class="landing-provider-label"><%= p.name %></span>
+    <% } %>
+  </span>
+<% }); %>
