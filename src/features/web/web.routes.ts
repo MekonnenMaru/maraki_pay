@@ -53,6 +53,7 @@ router.post('/login', loginAction);
 router.post('/register', registerAction);
 router.get('/logout', logoutAction);
 router.get('/docs', docsPage);
+router.get('/docs/api', docsPage);
 router.get('/pricing', pricingPage);
 
 router.use('/admin', requireWebAdmin, adminRoutes);

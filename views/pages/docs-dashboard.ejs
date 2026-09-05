@@ -1,53 +1,57 @@
 <%- include('../partials/app-shell-start') %>
 
-<div class="panel">
-  <div class="panel-head"><h2>Authentication</h2></div>
-  <div class="panel-body">
-    <p class="muted" style="margin-bottom:0.75rem">API requests authenticate with an API key in <code>x-api-key</code>, or a JWT in the Authorization header after <code>POST /api/v1/auth/login</code>.</p>
-    <pre class="code">x-api-key: mp_your_key_here
+<% if (docsPlaceholder) { %>
+  <div class="alert alert-warn" style="margin-bottom:1rem">
+    <strong>Examples use <%= apiBase %></strong>
+    — set <code>PUBLIC_APP_URL</code> for production docs, or use
+    <code><%= liveOrigin %></code> locally.
+  </div>
+<% } %>
 
-Authorization: Bearer YOUR_JWT</pre>
-    <p class="muted" style="margin-top:0.75rem">Keys are created in <a href="/api-keys">API Keys</a>. The raw secret is shown only once.</p>
+<div class="panel">
+  <div class="panel-head"><h2>API reference</h2></div>
+  <div class="panel-body">
+    <p class="muted" style="margin-bottom:0.75rem">
+      Full endpoint contracts, Bingo-compatible routes, Telebirr examples, and Maraki Bingo setup:
+    </p>
+    <p style="margin:0">
+      <a href="/docs/api" class="btn btn-sm">Open API reference</a>
+      <a href="/api-docs" class="btn btn-sm btn-outline">Swagger UI</a>
+    </p>
   </div>
 </div>
 
 <div class="panel">
-  <div class="panel-head"><h2>Verify payment</h2></div>
+  <div class="panel-head"><h2>Telebirr test (Bingo route)</h2></div>
   <div class="panel-body">
-    <pre class="code">POST <%= host %>/api/v1/verify
-POST <%= host %>/api/verify
-Content-Type: application/json</pre>
-    <p class="muted" style="margin:0.75rem 0 0.4rem">Request</p>
-    <pre class="code">{
-  "provider": "<%= providers[0] ? providers[0].code : 'CBE' %>",
-  "reference": "TX123456789",
-  "amount": 500,
-  "sender": "optional",
-  "receiver": "optional"
-}</pre>
-    <p class="muted" style="margin:0.75rem 0 0.4rem">Success response</p>
-    <pre class="code">{
-  "success": true,
-  "data": {
-    "verified": true,
-    "success": true,
-    "status": "VERIFIED",
-    "provider": "CBE",
-    "providerName": "Commercial Bank of Ethiopia",
-    "reference": "TX123456789",
-    "amount": 500,
-    "currency": "ETB",
-    "sender": "Abebe Kebede",
-    "receiver": "Example Store",
-    "transactionDate": "2026-03-01T10:30:00.000Z",
-    "requestId": "uuid",
-    "riskScore": 0,
-    "riskFlags": [],
-    "errorCode": null,
-    "errorMessage": null,
-    "responseTimeMs": 42
-  }
-}</pre>
+    <p class="muted" style="margin-bottom:0.75rem">
+      Example from a real Telebirr SMS — transaction <code>DI45FUX5QB</code>, amount <code>11 ETB</code>.
+    </p>
+    <pre class="code">curl -X POST "<%= apiBase %>/verify-telebirr" \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: mp_live_your_secret_key" \
+  -d '{
+    "reference": "DI45FUX5QB",
+    "phoneNumber": "251911111364"
+  }'</pre>
+    <p class="muted" style="margin-top:0.75rem">
+      Maraki Bingo: set <code>VERIFY_API_BASE=<%= apiBase %></code> and your key in <code>VERIFY_API_KEY</code>.
+    </p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Maraki Pay v1</h2></div>
+  <div class="panel-body">
+    <pre class="code">curl -X POST "<%= apiBase %>/api/v1/verify" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: mp_live_your_secret_key" \
+  -d '{
+    "provider": "TELEBIRR",
+    "reference": "DI45FUX5QB",
+    "amount": 11
+  }'</pre>
+    <p style="margin-top:1rem"><a href="/docs/api#v1-api" class="btn btn-sm btn-outline">v1 API details →</a></p>
   </div>
 </div>
 
@@ -65,18 +69,4 @@ Content-Type: application/json</pre>
   </div>
 </div>
 
-<div class="panel">
-  <div class="panel-head"><h2>Bingo-compatible endpoints</h2></div>
-  <div class="panel-body">
-    <p class="muted" style="margin-bottom:0.75rem">These accept <code>x-api-key</code> and a JSON body with <code>reference</code>.</p>
-    <pre class="code">POST <%= host %>/verify
-POST <%= host %>/verify-cbe
-POST <%= host %>/verify-telebirr
-POST <%= host %>/verify-dashen
-POST <%= host %>/verify-abyssinia
-POST <%= host %>/verify-cbebirr
-POST <%= host %>/verify-mpesa</pre>
-    <p style="margin-top:1rem"><a href="/api-docs" class="btn btn-sm btn-outline">Open Swagger UI</a></p>
-  </div>
-</div>
 <%- include('../partials/app-shell-end') %>

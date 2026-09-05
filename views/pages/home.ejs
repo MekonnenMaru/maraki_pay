@@ -96,12 +96,12 @@
       <span class="is-active">cURL</span>
       <span>POST /api/v1/verify</span>
     </div>
-    <pre class="landing-code"><code>curl -X POST <%= typeof host !== 'undefined' ? host : '' %>/api/v1/verify \
+    <pre class="landing-code"><code>curl -X POST "<%= typeof apiBase !== 'undefined' ? apiBase : (typeof host !== 'undefined' ? host : 'https://your-domain.com') %>/api/v1/verify" \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: mp_your_key" \
+  -H "X-API-Key: mp_live_your_secret_key" \
   -d '{
-    "provider": "CBE",
-    "reference": "FT1234567890",
+    "provider": "TELEBIRR",
+    "reference": "DF79O7F16B",
     "amount": 1500
   }'</code></pre>
   </div>

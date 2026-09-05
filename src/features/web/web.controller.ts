@@ -49,6 +49,7 @@ import {
   submitPaymentReference,
   cancelPaymentOrder,
 } from '../payments/payment.service';
+import { getPublicAppUrl, getRequestOrigin, isDocsPlaceholderHost } from '../../shared/utils/publicUrl';
 
 function flash(req: Request) {
   return {
@@ -93,7 +94,8 @@ export async function home(req: Request, res: Response) {
     user: req.user ?? null,
     providers: attachProviderLogos(providers),
     site,
-    host: `${req.protocol}://${req.get('host')}`,
+    apiBase: getPublicAppUrl(req),
+    host: getPublicAppUrl(req),
   });
 }
 
@@ -595,27 +597,31 @@ export async function docsPage(req: Request, res: Response) {
     listProvidersFromDb({ activeOnly: true }),
     getSiteContent(),
   ]);
+  const docsContext = {
+    apiBase: getPublicAppUrl(req),
+    docsPlaceholder: isDocsPlaceholderHost(req),
+    liveOrigin: getRequestOrigin(req),
+    providers,
+    site,
+  };
   if (req.user && req.user.role !== 'ADMIN') {
     const profile = await getSubscriberProfile(req.user.id);
     return res.render('pages/docs-dashboard', {
       ...subscriberLocals(req, {
         title: 'API Docs',
         pageTitle: 'Documentation',
-        pageSubtitle: 'Integrate against the live Maraki Pay API',
+        pageSubtitle: 'Integrate Maraki Pay into your backend',
         activeNav: 'docs',
         planLabel: await labelForPlan(profile.plan),
       }),
-      providers,
-      host: `${req.protocol}://${req.get('host')}`,
+      ...docsContext,
     });
   }
   res.render('pages/docs', {
     title: 'API Docs',
     user: req.user ?? null,
-    providers,
-    site,
-    host: `${req.protocol}://${req.get('host')}`,
     activePublicNav: 'docs',
+    ...docsContext,
   });
 }
 

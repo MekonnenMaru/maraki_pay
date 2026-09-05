@@ -23,6 +23,9 @@ const envSchema = z.object({
 
   DEFAULT_CREDITS: z.coerce.number().default(1000),
   RATE_LIMIT_MAX: z.coerce.number().default(100),
+
+  /** Public HTTPS origin for docs examples, e.g. https://pay.maraki.et */
+  PUBLIC_APP_URL: z.string().url().optional(),
 });
 
 const config = envSchema.parse(process.env);
