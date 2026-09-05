@@ -951,6 +951,75 @@ body.sidebar-collapsed .profile-chip { justify-content: center; }
   animation: modalIn 0.2s ease;
 }
 .modal-box-md { max-width: 440px; }
+.modal-box-lg {
+  max-width: min(720px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.modal-box-lg .modal-head {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.verification-detail-modal-body {
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1.25rem;
+  flex: 1;
+  min-height: 0;
+}
+.verification-modal-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+@media (min-width: 560px) {
+  .verification-modal-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.verification-modal-kpis .kpi { padding: 0.75rem; }
+.verification-modal-kpis .num { font-size: 0.95rem; }
+.verification-modal-meta { margin-bottom: 1rem; }
+.verification-modal-section { margin-bottom: 1rem; }
+.verification-modal-section h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.verification-modal-raw {
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.verification-modal-raw summary {
+  padding: 0.65rem 0.85rem;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--surface-2);
+}
+.verification-modal-raw pre {
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  border-radius: 0;
+  border: none;
+}
+.verification-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+.verification-modal-loading { margin: 0; padding: 1rem 0; text-align: center; }
 @keyframes modalIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .modal-box h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
@@ -1119,6 +1188,65 @@ select.input,
 
 /* Flush tables: clean bottom edge */
 .panel-body.flush .data-table tbody tr:last-child td { border-bottom: none; }
+
+/* API Usage layout */
+.usage-kpi-grid { margin-bottom: 1rem; }
+.usage-chart-panel { margin-bottom: 1rem; }
+.usage-chart-sub { font-size: 0.78rem; }
+.usage-chart-body {
+  position: relative;
+  min-height: 220px;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+.usage-chart-body canvas {
+  width: 100% !important;
+  max-height: 220px;
+}
+.usage-tabs-panel { overflow: hidden; }
+.usage-tabs-panel > .tabs {
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  margin: 0;
+}
+.usage-tabs-panel .tab-panel { padding: 0; }
+.usage-tab-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.usage-tab-lead {
+  margin: 0;
+  font-size: 0.82rem;
+}
+.tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  padding: 0.1rem 0.4rem;
+  margin-left: 0.35rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.tab-btn.active .tab-count {
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+  color: var(--brand);
+}
+.usage-tab-pagination {
+  padding: 0.75rem 1.25rem 1rem;
+  border-top: 1px solid var(--border);
+}
 
 /* Accessibility */
 ::selection { background: var(--brand); color: #fff; }
@@ -1938,6 +2066,21 @@ pre.code, .code {
   margin: 0 auto;
   padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 4rem;
   align-items: start;
+}
+.docs-shell-in-app {
+  max-width: none;
+  margin: 0;
+  padding: 0 0 2rem;
+  gap: 1.5rem;
+}
+.docs-shell-in-app .docs-sidebar {
+  top: 0.75rem;
+}
+.docs-shell-in-app .docs-content {
+  max-width: none;
+}
+.sidebar-foot-action.is-active {
+  color: var(--brand);
 }
 .docs-sidebar {
   position: sticky;

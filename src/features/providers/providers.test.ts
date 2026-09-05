@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { getProvider, listProviders, detectProvider } from './providers';
 
 describe('providers', () => {
@@ -15,11 +15,27 @@ describe('providers', () => {
     expect(result.amount).toBeGreaterThan(0);
   });
 
-  it('verifies Telebirr 10-char reference', async () => {
+  it('verifies Telebirr 10-char reference against receipt page', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const fixture = readFileSync(
+      join(process.cwd(), 'tests/fixtures/telebirr-DI45FUX5QB.html'),
+      'utf8',
+    );
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => fixture,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
     const adapter = getProvider('telebirr');
-    const result = await adapter.verify({ reference: 'DF79O7F16B' });
+    const result = await adapter.verify({ reference: 'DI45FUX5QB' });
     expect(result.verified).toBe(true);
-    expect(result.amount).toBeGreaterThan(0);
+    expect(result.amount).toBe(11);
+    expect(result.sender).toBe('Mekonen Maru Asrat');
+    expect(result.receiver).toBe('2519****1364');
+
+    vi.unstubAllGlobals();
   });
 
   it('returns not found for invalid prefix', async () => {

@@ -94,6 +94,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
             <span>Webhooks</span>
           </a>
+          <a href="/docs" class="nav-link <%= activeNav === 'docs' ? 'active' : '' %>">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>Documentation</span>
+          </a>
         </div>
       <% } else { %>
         <div class="nav-section">
@@ -124,6 +128,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
             <span>API Usage</span>
           </a>
+          <a href="/docs" class="nav-link <%= activeNav === 'docs' ? 'active' : '' %>">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>Documentation</span>
+          </a>
         </div>
         <div class="nav-section">
           <div class="nav-section-label">Account</div>
@@ -146,11 +154,9 @@
           <div class="meta">
             <div class="profile-name-row">
               <strong><%= user.name %></strong>
-              <% if (layoutRole !== 'admin') { %>
-                <button type="button" class="profile-edit-btn" id="openProfileModal" title="Edit profile" aria-label="Edit profile">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                </button>
-              <% } %>
+              <button type="button" class="profile-edit-btn" id="openProfileModal" title="Edit profile" aria-label="Edit profile">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </button>
             </div>
             <% if (layoutRole !== 'admin') { %>
               <small><a href="/subscription?tab=subscription" class="plan-foot-link"><%= typeof planLabel !== 'undefined' ? planLabel : 'Subscriber' %></a></small>
@@ -160,7 +166,7 @@
           </div>
         </div>
         <div class="sidebar-foot-actions">
-          <a href="/docs" class="sidebar-foot-action" title="Docs" aria-label="Docs">
+          <a href="/docs" class="sidebar-foot-action<%= activeNav === 'docs' ? ' is-active' : '' %>" title="Docs" aria-label="Docs">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             <span>Doc</span>
           </a>

@@ -287,6 +287,22 @@ export async function verificationDetailPage(req: Request, res: Response) {
   });
 }
 
+export async function verificationDetailModal(req: Request, res: Response) {
+  try {
+    const id = String(req.params.id);
+    const record = await getVerificationDetail(id);
+    res.render('partials/verification-detail-modal', {
+      record,
+      showUser: true,
+      detailPageUrl: `/admin/verifications/${record.id}`,
+    });
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Verification not found';
+    const status = err instanceof AppError ? err.statusCode : 404;
+    res.status(status).send(`<p class="empty">${message}</p>`);
+  }
+}
+
 export function deleteVerificationAction(req: Request, res: Response) {
   const id = String(req.params.id);
   const back =
@@ -299,7 +315,11 @@ export function deleteVerificationAction(req: Request, res: Response) {
 }
 
 export async function usagePage(req: Request, res: Response) {
-  const analytics = await getUsageAnalytics(req.query as Record<string, unknown>);
+  const query = req.query as Record<string, unknown>;
+  const [analytics, requestLog] = await Promise.all([
+    getUsageAnalytics(query),
+    listVerifications(query),
+  ]);
   res.render('pages/admin/usage', {
     ...adminLocals(req, {
       title: 'API Usage',
@@ -308,6 +328,10 @@ export async function usagePage(req: Request, res: Response) {
       activeNav: 'usage',
     }),
     analytics,
+    requestLogs: requestLog.items,
+    requestLogPagination: requestLog.pagination,
+    requestLogDetailPath: '/admin/verifications',
+    showRequestLogUser: true,
     filters: req.query,
   });
 }

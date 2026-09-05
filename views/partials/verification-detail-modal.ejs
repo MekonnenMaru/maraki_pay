@@ -1,0 +1,55 @@
+<%
+  const fullPageUrl = typeof detailPageUrl !== 'undefined' ? detailPageUrl : '#';
+%>
+
+<div class="verification-modal-kpis">
+  <div class="kpi"><div class="lbl">Status</div><div class="num"><span class="badge badge-<%= badgeClass(record.status) %>"><%= record.status %></span></div></div>
+  <div class="kpi"><div class="lbl">Amount</div><div class="num"><%= record.amount != null ? record.amount + ' ' + record.currency : '—' %></div></div>
+  <div class="kpi"><div class="lbl">Risk</div><div class="num"><%= record.riskScore == null ? '—' : record.riskScore %></div></div>
+  <div class="kpi"><div class="lbl">Response</div><div class="num"><%= record.responseTimeMs != null ? record.responseTimeMs + ' ms' : '—' %></div></div>
+</div>
+
+<dl class="meta-list verification-modal-meta">
+  <div><dt>Request ID</dt><dd><code><%= record.requestId %></code></dd></div>
+  <% if (showUser && record.user) { %>
+    <div><dt>User</dt><dd><%= record.user.name %> · <%= record.user.email %></dd></div>
+  <% } %>
+  <div><dt>Provider</dt><dd><%= record.provider.name %> (<%= record.provider.code %>)</dd></div>
+  <div><dt>Reference</dt><dd><strong><%= record.reference %></strong></dd></div>
+  <div><dt>Sender</dt><dd><%= record.sender || '—' %></dd></div>
+  <div><dt>Receiver</dt><dd><%= record.receiver || '—' %></dd></div>
+  <div><dt>Transaction date</dt><dd><%= formatDate(record.transactionDate) %></dd></div>
+  <div><dt>Risk flags</dt><dd><%= Array.isArray(record.riskFlags) && record.riskFlags.length ? record.riskFlags.join(', ') : 'None' %></dd></div>
+  <div><dt>Error</dt><dd><%= record.errorCode ? record.errorCode + ' — ' + (record.errorMessage || '') : '—' %></dd></div>
+  <div><dt>Created</dt><dd><%= formatDate(record.createdAt) %></dd></div>
+</dl>
+
+<% if (record.attempts && record.attempts.length) { %>
+<section class="verification-modal-section">
+  <h4>Attempts</h4>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead><tr><th>Provider</th><th>Status</th><th>Time</th><th>Error</th></tr></thead>
+      <tbody>
+        <% record.attempts.forEach(function (a) { %>
+          <tr>
+            <td><%= a.provider.name %></td>
+            <td><span class="badge badge-<%= badgeClass(a.status) %>"><%= a.status %></span></td>
+            <td><%= a.responseTimeMs != null ? a.responseTimeMs + ' ms' : '—' %></td>
+            <td><%= a.errorMessage || '—' %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<details class="verification-modal-raw">
+  <summary>Raw provider response</summary>
+  <pre class="code"><%= JSON.stringify(record.rawResponse || {}, null, 2) %></pre>
+</details>
+
+<div class="verification-modal-foot">
+  <a class="btn btn-sm btn-outline" href="<%= fullPageUrl %>">Open full page</a>
+</div>

@@ -1,8 +1,20 @@
 import { Request, Response } from 'express';
 import { verifyForBingo, BingoProvider } from './bingo-compat.service';
+import { extractTelebirrReference } from '../providers/telebirr/telebirr.parser';
 
-function readBody(req: Request) {
-  const reference = String(req.body.reference || req.body.receiptNumber || '').trim();
+function normalizeReference(raw: string, provider?: BingoProvider): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return trimmed;
+  if (provider === 'telebirr' || provider === 'auto' || !provider) {
+    const extracted = extractTelebirrReference(trimmed);
+    if (extracted) return extracted;
+  }
+  return trimmed;
+}
+
+function readBody(req: Request, provider?: BingoProvider) {
+  const rawReference = String(req.body.reference || req.body.receiptNumber || '').trim();
+  const reference = normalizeReference(rawReference, provider);
   const suffix = req.body.accountSuffix ?? req.body.suffix ?? null;
   const phoneNumber = req.body.phoneNumber ?? null;
 
@@ -17,11 +29,11 @@ function readBody(req: Request) {
 import { getRequestMeta } from '../../shared/utils/requestMeta';
 
 async function handleVerify(req: Request, res: Response, provider?: BingoProvider) {
-  const body = readBody(req);
+  const body = readBody(req, provider);
   if (!body.reference) {
     return res.status(400).json({
       success: false,
-      error: 'Payment reference is required.',
+      error: 'Transaction number is required.',
     });
   }
 

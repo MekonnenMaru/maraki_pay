@@ -335,6 +335,37 @@
         }
       }
 
+      if (modalId === 'verificationDetailModal') {
+        const url = btn.getAttribute('data-detail-url');
+        const titleEl = document.getElementById('verificationDetailTitle');
+        const bodyEl = document.getElementById('verificationDetailBody');
+        const reference = btn.getAttribute('data-reference') || 'Verification';
+        if (titleEl) titleEl.textContent = reference;
+        if (bodyEl) {
+          bodyEl.innerHTML = '<p class="muted verification-modal-loading">Loading…</p>';
+        }
+        openModal(modalId);
+        if (url && bodyEl) {
+          fetch(url, {
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          })
+            .then(function (response) {
+              return response.text().then(function (html) {
+                if (!response.ok) throw new Error(html || 'Failed to load');
+                return html;
+              });
+            })
+            .then(function (html) {
+              bodyEl.innerHTML = html;
+            })
+            .catch(function () {
+              bodyEl.innerHTML = '<p class="empty">Could not load verification details.</p>';
+            });
+        }
+        return;
+      }
+
       openModal(modalId);
     });
   });
@@ -453,22 +484,27 @@
     const canvas = document.getElementById(canvasId);
     if (!canvas || typeof Chart === 'undefined') return;
     const brand = chartColor();
+    const chartType = config.type || 'line';
+    const isBar = chartType === 'bar';
     new Chart(canvas, {
-      type: config.type || 'line',
+      type: chartType,
       data: {
         labels: config.labels,
         datasets: config.datasets.map(function (ds, index) {
           const colors = [brand, '#64748b', '#dc2626', '#d97706'];
           const color = ds.color || colors[index % colors.length];
+          const solid = ds.fill === false ? color : color;
           return {
             label: ds.label,
             data: ds.data,
             borderColor: color,
-            backgroundColor: ds.fill === false ? color : color + '33',
+            backgroundColor: isBar ? solid : (ds.fill === false ? color : color + '33'),
+            borderWidth: isBar ? 0 : 2,
+            borderRadius: isBar ? 4 : 0,
             tension: 0.3,
-            fill: ds.fill !== false && config.type !== 'bar',
-            borderWidth: 2,
-            pointRadius: 2,
+            fill: ds.fill !== false && !isBar,
+            pointRadius: isBar ? 0 : 2,
+            stack: config.stacked ? 'usage' : undefined,
           };
         }),
       },
@@ -476,9 +512,9 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: config.datasets.length > 1 } },
-        scales: config.type === 'doughnut' ? {} : {
-          x: { grid: { display: false } },
-          y: { beginAtZero: true, ticks: { precision: 0 } },
+        scales: chartType === 'doughnut' ? {} : {
+          x: { stacked: !!config.stacked, grid: { display: false } },
+          y: { stacked: !!config.stacked, beginAtZero: true, ticks: { precision: 0 } },
         },
       },
     });
@@ -515,10 +551,8 @@
   const usageCharts = readJson('usageChartData');
   if (usageCharts) {
     makeChart('chartUsage', {
-      labels: usageCharts.labels,
-      datasets: [{ label: 'Requests', data: usageCharts.requests }],
-    });
-    makeChart('chartOutcome', {
+      type: 'bar',
+      stacked: true,
       labels: usageCharts.labels,
       datasets: [
         { label: 'Success', data: usageCharts.success },

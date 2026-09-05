@@ -60,13 +60,17 @@ export function toBingoSuccessResponse(
   };
 
   if (providerKey === 'telebirr') {
+    const totalPaid =
+      typeof result.raw?.totalPaidAmount === 'number' ? result.raw.totalPaidAmount : amount;
     base.settledAmount = amount;
-    base.totalPaidAmount = amount;
+    base.totalPaidAmount = totalPaid;
     base.data = {
       settledAmount: amount,
-      totalPaidAmount: amount,
+      totalPaidAmount: totalPaid,
       creditedPartyName: receiverName,
       creditedPartyAccountNo: receiverAccount,
+      payerName: result.sender,
+      payerTelebirrNo: result.raw?.payerTelebirrNo ?? result.raw?.senderAccount,
     };
   }
 
@@ -103,24 +107,51 @@ export async function verifyForBingo(
     );
 
     if (!result.verified) {
+      if (result.previouslyVerified && result.warning) {
+        return {
+          status: 200,
+          body: {
+            success: false,
+            verified: false,
+            previouslyVerified: true,
+            verifiedByAnotherAccount: Boolean(result.verifiedByAnotherAccount),
+            firstVerifiedAt: result.firstVerifiedAt ?? null,
+            warning: result.warning,
+            reference: result.reference,
+            provider: providerKey,
+          },
+        };
+      }
       return {
         status: 404,
         body: toBingoErrorResponse('Payment could not be verified. Please check your reference and try again.'),
       };
     }
 
+    const body = toBingoSuccessResponse(providerKey, result.reference, {
+      verified: true,
+      status: VerificationStatus.VERIFIED,
+      amount: result.amount ?? undefined,
+      currency: result.currency,
+      sender: result.sender ?? undefined,
+      receiver: result.receiver ?? undefined,
+      receiverName:
+        (typeof result.rawResponse?.creditedPartyName === 'string'
+          ? result.rawResponse.creditedPartyName
+          : undefined) ?? result.receiver ?? undefined,
+      transactionDate: result.transactionDate ? new Date(result.transactionDate) : undefined,
+      raw: result.rawResponse ?? undefined,
+    });
+
+    if (result.previouslyVerified && result.warning) {
+      body.previouslyVerified = true;
+      body.firstVerifiedAt = result.firstVerifiedAt ?? null;
+      body.warning = result.warning;
+    }
+
     return {
       status: 200,
-      body: toBingoSuccessResponse(providerKey, result.reference, {
-        verified: true,
-        status: VerificationStatus.VERIFIED,
-        amount: result.amount ?? undefined,
-        currency: result.currency,
-        sender: result.sender ?? undefined,
-        receiver: result.receiver ?? undefined,
-        receiverName: result.receiver ?? undefined,
-        transactionDate: result.transactionDate ? new Date(result.transactionDate) : undefined,
-      }),
+      body,
     };
   } catch (err) {
     if (err instanceof AppError) {

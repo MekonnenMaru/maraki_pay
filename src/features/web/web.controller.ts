@@ -49,7 +49,8 @@ import {
   submitPaymentReference,
   cancelPaymentOrder,
 } from '../payments/payment.service';
-import { getPublicAppUrl, getRequestOrigin, isDocsPlaceholderHost } from '../../shared/utils/publicUrl';
+import { buildDocsContext } from '../../shared/utils/docsExamples';
+import { getPublicAppUrl } from '../../shared/utils/publicUrl';
 
 function flash(req: Request) {
   return {
@@ -193,6 +194,22 @@ export async function verificationDetailPage(req: Request, res: Response) {
   });
 }
 
+export async function verificationDetailModal(req: Request, res: Response) {
+  try {
+    const id = String(req.params.id);
+    const record = await getVerificationDetail(id, req.user!.id);
+    res.render('partials/verification-detail-modal', {
+      record,
+      showUser: false,
+      detailPageUrl: `/verifications/${record.id}`,
+    });
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Verification not found';
+    const status = err instanceof AppError ? err.statusCode : 404;
+    res.status(status).send(`<p class="empty">${message}</p>`);
+  }
+}
+
 export async function deleteVerificationAction(req: Request, res: Response) {
   const back =
     typeof req.body.back === 'string' && req.body.back.startsWith('/') && !req.body.back.startsWith('//')
@@ -214,9 +231,11 @@ export async function deleteVerificationAction(req: Request, res: Response) {
 
 export async function usagePage(req: Request, res: Response) {
   const profile = await getSubscriberProfile(req.user!.id);
-  const [analytics, quota] = await Promise.all([
-    getUsageAnalytics(req.query as Record<string, unknown>, req.user!.id),
+  const query = req.query as Record<string, unknown>;
+  const [analytics, quota, requestLog] = await Promise.all([
+    getUsageAnalytics(query, req.user!.id),
     getQuotaStatus(req.user!.id),
+    listVerifications(query, req.user!.id),
   ]);
   res.render('pages/usage', {
     ...subscriberLocals(req, {
@@ -230,6 +249,10 @@ export async function usagePage(req: Request, res: Response) {
     profile,
     quota,
     remainingLimit: quota.remaining,
+    requestLogs: requestLog.items,
+    requestLogPagination: requestLog.pagination,
+    requestLogDetailPath: '/verifications',
+    showRequestLogUser: false,
     filters: req.query,
   });
 }
@@ -597,30 +620,42 @@ export async function docsPage(req: Request, res: Response) {
     listProvidersFromDb({ activeOnly: true }),
     getSiteContent(),
   ]);
-  const docsContext = {
-    apiBase: getPublicAppUrl(req),
-    docsPlaceholder: isDocsPlaceholderHost(req),
-    liveOrigin: getRequestOrigin(req),
-    providers,
-    site,
-  };
-  if (req.user && req.user.role !== 'ADMIN') {
+  const docsContext = buildDocsContext(req, providers, site);
+
+  if (req.user) {
+    const docsAuthenticated = true;
+    if (req.user.role === 'ADMIN') {
+      return res.render('pages/docs-app', {
+        user: req.user,
+        layoutRole: 'admin',
+        title: 'API Docs',
+        pageTitle: 'Developer documentation',
+        pageSubtitle: 'Integrate Maraki Pay into your backend',
+        activeNav: 'docs',
+        ...flash(req),
+        ...docsContext,
+        docsAuthenticated,
+      });
+    }
     const profile = await getSubscriberProfile(req.user.id);
-    return res.render('pages/docs-dashboard', {
+    return res.render('pages/docs-app', {
       ...subscriberLocals(req, {
         title: 'API Docs',
-        pageTitle: 'Documentation',
+        pageTitle: 'Developer documentation',
         pageSubtitle: 'Integrate Maraki Pay into your backend',
         activeNav: 'docs',
         planLabel: await labelForPlan(profile.plan),
       }),
       ...docsContext,
+      docsAuthenticated,
     });
   }
+
   res.render('pages/docs', {
     title: 'API Docs',
-    user: req.user ?? null,
+    user: null,
     activePublicNav: 'docs',
+    docsPublic: true,
     ...docsContext,
   });
 }

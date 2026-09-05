@@ -15,6 +15,7 @@ import {
   toggleProviderAction,
   verificationsPage,
   verificationDetailPage,
+  verificationDetailModal,
   deleteVerificationAction,
   usagePage,
   creditsPage,
@@ -67,6 +68,7 @@ router.post('/providers/:id', updateProviderAction);
 router.post('/providers/:id/toggle', toggleProviderAction);
 
 router.get('/verifications', verificationsPage);
+router.get('/verifications/:id/modal', verificationDetailModal);
 router.get('/verifications/:id', verificationDetailPage);
 router.post('/verifications/:id/delete', deleteVerificationAction);
 

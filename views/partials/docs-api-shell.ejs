@@ -1,0 +1,65 @@
+<%
+  const inApp = typeof docsInApp !== 'undefined' && !!docsInApp;
+  const isAuthedDocs = typeof docsAuthenticated !== 'undefined' && !!docsAuthenticated;
+%>
+<div class="docs-shell<%= inApp ? ' docs-shell-in-app' : '' %>">
+  <aside class="docs-sidebar" aria-label="Documentation menu">
+    <p class="docs-sidebar-title">API Reference</p>
+
+    <p class="docs-nav-group">Start</p>
+    <a href="#overview" class="docs-nav-link is-active">Overview</a>
+    <a href="#base-url" class="docs-nav-link">Base URL</a>
+    <a href="#authentication" class="docs-nav-link">Authentication</a>
+
+    <p class="docs-nav-group">Integration</p>
+    <a href="#bank-fields" class="docs-nav-link">Bank fields</a>
+    <a href="#bingo-api" class="docs-nav-link">Bingo-compatible API</a>
+    <a href="#v1-api" class="docs-nav-link">Maraki Pay v1 API</a>
+
+    <p class="docs-nav-group">Reference</p>
+    <a href="#responses" class="docs-nav-link">Responses &amp; errors</a>
+    <a href="#providers" class="docs-nav-link">Providers</a>
+    <% if (isAuthedDocs) { %>
+      <a href="#bingo-setup" class="docs-nav-link">Integration setup</a>
+    <% } %>
+    <a href="#limits" class="docs-nav-link">Limits</a>
+    <% if (isAuthedDocs) { %>
+      <a href="/api-docs" class="docs-nav-link">Swagger UI</a>
+    <% } %>
+  </aside>
+
+  <div class="docs-content">
+    <%- include('docs-api-content') %>
+  </div>
+</div>
+
+<script>
+(function () {
+  var links = document.querySelectorAll('.docs-nav-link[href^="#"]');
+  if (!links.length) return;
+  var sections = [];
+  links.forEach(function (link) {
+    var id = link.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ id: id, el: el, link: link });
+  });
+  function setActive(id) {
+    links.forEach(function (l) {
+      l.classList.toggle('is-active', l.getAttribute('href') === '#' + id);
+    });
+  }
+  function onScroll() {
+    var root = document.querySelector('.docs-shell-in-app .main') || window;
+    var y = (root === window ? window.scrollY : root.scrollTop) + 120;
+    var current = sections[0] && sections[0].id;
+    sections.forEach(function (s) {
+      if (s.el.offsetTop <= y) current = s.id;
+    });
+    if (current) setActive(current);
+  }
+  var scrollTarget = document.querySelector('.docs-shell-in-app .main') || window;
+  scrollTarget.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>

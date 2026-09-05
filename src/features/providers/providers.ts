@@ -1,5 +1,6 @@
 import { VerificationStatus } from '@prisma/client';
 import { PaymentProviderAdapter, ProviderResult, VerificationInput } from './provider.types';
+import { telebirrProvider } from './telebirr/telebirr.adapter';
 
 function hashCode(str: string): number {
   let hash = 0;
@@ -101,7 +102,7 @@ const isCbeBirrRef: RefValidator = (ref) => /^[A-Z0-9]{10}$/i.test(cleanToken(re
 const isMpesaRef: RefValidator = (ref) => cleanToken(ref).length >= 8;
 
 export const cbeProvider = createMockAdapter('CBE', 'Commercial Bank of Ethiopia', isCbeRef);
-export const telebirrProvider = createMockAdapter('TELEBIRR', 'Telebirr', isTelebirrRef);
+export { telebirrProvider };
 export const cbeBirrProvider = createMockAdapter('CBE_BIRR', 'CBE Birr', isCbeBirrRef);
 export const dashenProvider = createMockAdapter('DASHEN', 'Dashen Bank', isDashenRef);
 export const boaProvider = createMockAdapter('BOA', 'Bank of Abyssinia', isBoaRef);

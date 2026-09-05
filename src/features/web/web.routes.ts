@@ -11,6 +11,7 @@ import {
   dashboard,
   verificationsPage,
   verificationDetailPage,
+  verificationDetailModal,
   deleteVerificationAction,
   usagePage,
   creditsRedirect,
@@ -60,6 +61,7 @@ router.use('/admin', requireWebAdmin, adminRoutes);
 
 router.get('/dashboard', requireWebAuth, dashboard);
 router.get('/verifications', requireWebAuth, verificationsPage);
+router.get('/verifications/:id/modal', requireWebAuth, verificationDetailModal);
 router.get('/verifications/:id', requireWebAuth, verificationDetailPage);
 router.post('/verifications/:id/delete', requireWebAuth, deleteVerificationAction);
 router.get('/usage', requireWebAuth, usagePage);

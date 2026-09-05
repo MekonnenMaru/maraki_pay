@@ -6,6 +6,7 @@ import {
 import { prisma } from '../../config/database';
 import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { getProviderAdapter } from '../providers/providers';
+import { extractTelebirrReference } from '../providers/telebirr/telebirr.parser';
 import { getActiveProviderByCode } from '../providers/provider.service';
 import { applyCreditChange, getPurchasedTopUpThisMonth } from '../credits/credit.service';
 import { recordApiUsage } from '../usage/usage.service';
@@ -54,6 +55,40 @@ function decimalToNumber(value: Prisma.Decimal | number | null | undefined) {
   return typeof value === 'number' ? value : value.toNumber();
 }
 
+function formatVerifiedAt(date: Date): string {
+  return date.toLocaleString('en-US', { timeZone: 'Africa/Addis_Ababa' });
+}
+
+type VerificationRecord = Parameters<typeof formatVerification>[0] & { createdAt?: Date };
+
+export function formatCachedVerification(
+  record: VerificationRecord,
+  opts: { sameUser: boolean },
+) {
+  const base = formatVerification(record);
+  const firstVerifiedAt = record.createdAt?.toISOString() ?? null;
+  const when = record.createdAt ? formatVerifiedAt(record.createdAt) : 'an earlier time';
+
+  if (opts.sameUser) {
+    return {
+      ...base,
+      previouslyVerified: true,
+      firstVerifiedAt,
+      warning: `This transaction was already verified on ${when}. Returning cached result without charging another credit.`,
+    };
+  }
+
+  return {
+    ...base,
+    verified: false,
+    success: false,
+    previouslyVerified: true,
+    verifiedByAnotherAccount: true,
+    firstVerifiedAt,
+    warning: `This transaction was already verified by another account on ${when}.`,
+  };
+}
+
 export function formatVerification(record: {
   requestId: string;
   status: VerificationStatus;
@@ -69,9 +104,14 @@ export function formatVerification(record: {
   errorCode?: string | null;
   errorMessage?: string | null;
   responseTimeMs?: number | null;
+  rawResponse?: unknown;
 }) {
   const flags = Array.isArray(record.riskFlags) ? (record.riskFlags as string[]) : [];
   const verified = record.status === VerificationStatus.VERIFIED;
+  const raw =
+    record.rawResponse && typeof record.rawResponse === 'object' && !Array.isArray(record.rawResponse)
+      ? (record.rawResponse as Record<string, unknown>)
+      : {};
 
   return {
     verified,
@@ -91,8 +131,16 @@ export function formatVerification(record: {
     errorCode: record.errorCode ?? null,
     errorMessage: record.errorMessage ?? null,
     responseTimeMs: record.responseTimeMs ?? null,
+    rawResponse: raw,
   };
 }
+
+export type VerifyResult = ReturnType<typeof formatVerification> & {
+  previouslyVerified?: boolean;
+  firstVerifiedAt?: string | null;
+  warning?: string;
+  verifiedByAnotherAccount?: boolean;
+};
 
 async function assertQuota(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -142,9 +190,14 @@ export async function verifyTransaction(
   userId: string,
   input: VerifyInput,
   context: VerifyContext = {},
-) {
+): Promise<VerifyResult> {
   const provider = await getActiveProviderByCode(input.provider);
-  const reference = input.reference.trim().toUpperCase();
+  let reference = input.reference.trim();
+  if (provider.code.toUpperCase() === 'TELEBIRR') {
+    reference = extractTelebirrReference(reference) ?? reference.toUpperCase();
+  } else {
+    reference = reference.toUpperCase();
+  }
   const startedAt = Date.now();
 
   const existing = await prisma.verification.findUnique({
@@ -156,15 +209,16 @@ export async function verifyTransaction(
     await recordApiUsage({
       userId,
       apiKeyId: context.apiKeyId,
+      requestId: existing.requestId,
       endpoint: context.endpoint ?? '/api/v1/verify',
       method: context.method ?? 'POST',
       providerId: provider.id,
-      statusCode: 409,
+      statusCode: 200,
       responseTimeMs: Date.now() - startedAt,
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
     });
-    throw new AppError('This transaction was already verified by another account', 409, 'DUPLICATE');
+    return formatCachedVerification(existing, { sameUser: false });
   }
 
   if (existing) {
@@ -180,7 +234,7 @@ export async function verifyTransaction(
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
     });
-    return formatVerification(existing);
+    return formatCachedVerification(existing, { sameUser: true });
   }
 
   if (!context.billing) {
@@ -193,7 +247,7 @@ export async function verifyTransaction(
   let result;
   try {
     result = await adapter.verify({
-      reference: input.reference,
+      reference,
       amount: input.amount,
       receiver: input.receiver,
       sender: input.sender,

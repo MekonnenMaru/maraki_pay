@@ -2,6 +2,15 @@
   const basePath = typeof usageBasePath !== 'undefined' ? usageBasePath : '/usage';
   const isAdminUsage = !!showAdminUsage;
   const hasAny = !!(filters.from || filters.to);
+  const usageTab = typeof filters.tab === 'string' ? filters.tab : 'requests';
+  const usageTabs = isAdminUsage
+    ? ['requests', 'providers', 'users', 'endpoints']
+    : ['requests', 'providers'];
+  const activeUsageTab = usageTabs.includes(usageTab) ? usageTab : 'requests';
+  const logs = typeof requestLogs !== 'undefined' ? requestLogs : [];
+  const logDetailPath = typeof requestLogDetailPath !== 'undefined' ? requestLogDetailPath : '/verifications';
+  const showLogUserCol = !!showRequestLogUser;
+  const logPagination = typeof requestLogPagination !== 'undefined' ? requestLogPagination : null;
 %>
 
 <form class="filter-bar" method="GET" action="<%= basePath %>">
@@ -13,7 +22,7 @@
   </div>
 </form>
 
-<div class="kpi-grid">
+<div class="kpi-grid usage-kpi-grid">
   <% if (isAdminUsage) { %>
     <div class="kpi"><div class="lbl">Total requests</div><div class="num"><%= formatNumber(analytics.total) %></div></div>
   <% } %>
@@ -28,72 +37,161 @@
   <div class="kpi"><div class="lbl">Avg response</div><div class="num"><%= formatNumber(analytics.avgResponseTime) %> ms</div></div>
 </div>
 
-<% if (isAdminUsage) { %>
-  <div class="panel">
-    <div class="panel-head"><h2>Requests over time</h2></div>
-    <div class="panel-body"><canvas id="chartUsage" height="140"></canvas></div>
+<div class="panel usage-chart-panel">
+  <div class="panel-head">
+    <h2>Daily requests</h2>
+    <span class="muted usage-chart-sub">Success and failed stacked by day</span>
   </div>
-<% } else { %>
-  <div class="split-grid">
-    <div class="panel">
-      <div class="panel-head"><h2>Requests per day</h2></div>
-      <div class="panel-body"><canvas id="chartUsage" height="140"></canvas></div>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h2>Success / failure</h2></div>
-      <div class="panel-body"><canvas id="chartOutcome" height="140"></canvas></div>
-    </div>
+  <div class="panel-body usage-chart-body">
+    <canvas id="chartUsage" height="180"></canvas>
   </div>
-<% } %>
+</div>
 
-<div class="<%= isAdminUsage ? 'split-grid' : '' %>">
-  <div class="panel">
-    <div class="panel-head"><h2>By provider</h2></div>
-    <div class="panel-body flush">
-      <% if (analytics.byProvider.length === 0) { %><div class="empty"><p>No usage recorded yet.</p></div>
-      <% } else { %>
-      <table class="data-table">
-        <thead><tr><th>Provider</th><th>Requests</th></tr></thead>
-        <tbody>
-          <% analytics.byProvider.forEach(function (row) { %>
-            <tr><td><%= row.name %></td><td><%= formatNumber(row.count) %></td></tr>
-          <% }); %>
-        </tbody>
-      </table>
-      <% } %>
-    </div>
+<div class="panel usage-tabs-panel">
+  <div class="tabs">
+    <button type="button" class="tab-btn <%= activeUsageTab === 'requests' ? 'active' : '' %>" data-tab="requests">
+      Verification requests
+      <% if (logPagination && logPagination.total) { %><span class="tab-count"><%= formatNumber(logPagination.total) %></span><% } %>
+    </button>
+    <button type="button" class="tab-btn <%= activeUsageTab === 'providers' ? 'active' : '' %>" data-tab="providers">By provider</button>
+    <% if (isAdminUsage) { %>
+      <button type="button" class="tab-btn <%= activeUsageTab === 'users' ? 'active' : '' %>" data-tab="users">By user</button>
+      <button type="button" class="tab-btn <%= activeUsageTab === 'endpoints' ? 'active' : '' %>" data-tab="endpoints">By endpoint</button>
+    <% } %>
   </div>
-  <% if (isAdminUsage) { %>
-    <div class="panel">
-      <div class="panel-head"><h2>By user</h2></div>
-      <div class="panel-body flush">
+
+  <div class="tab-panel <%= activeUsageTab === 'requests' ? 'active' : '' %>" data-tab-panel="requests">
+    <div class="usage-tab-toolbar">
+      <p class="muted usage-tab-lead">Incoming payment checks and their status.</p>
+      <a class="btn btn-sm btn-outline" href="<%= logDetailPath %>">View all logs</a>
+    </div>
+    <div class="panel-body flush">
+      <% if (logs.length === 0) { %>
+        <div class="empty">
+          <p>No verification requests<%= hasAny ? ' in this date range' : '' %>.</p>
+        </div>
+      <% } else { %>
+      <div class="table-scroll">
         <table class="data-table">
-          <thead><tr><th>User</th><th>Requests</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <% if (showLogUserCol) { %><th>User</th><% } %>
+              <th>Provider</th>
+              <th>Status</th>
+              <th>Amount</th>
+              <th>Created</th>
+              <th></th>
+            </tr>
+          </thead>
           <tbody>
-            <% analytics.byUser.forEach(function (row) { %>
-              <tr><td><%= row.name %><br><small><%= row.email %></small></td><td><%= formatNumber(row.count) %></td></tr>
+            <% logs.forEach(function (v) { %>
+              <tr>
+                <td>
+                  <strong><%= v.reference %></strong>
+                  <br><small class="muted"><code><%= v.requestId.slice(0, 8) %>…</code></small>
+                </td>
+                <% if (showLogUserCol) { %>
+                  <td><a href="/admin/users/<%= v.user.id %>"><%= v.user.name %></a></td>
+                <% } %>
+                <td><%= v.provider.name %></td>
+                <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= v.status %></span></td>
+                <td><%= v.amount != null ? v.amount + ' ' + v.currency : '—' %></td>
+                <td><%= formatDate(v.createdAt) %></td>
+                <td>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline"
+                    data-open-modal="verificationDetailModal"
+                    data-detail-url="<%= logDetailPath %>/<%= v.id %>/modal"
+                    data-reference="<%= v.reference %>"
+                  >View</button>
+                </td>
+              </tr>
             <% }); %>
           </tbody>
         </table>
+      </div>
+      <% } %>
+    </div>
+    <% if (logPagination && logPagination.pages > 1) { %>
+      <div class="usage-tab-pagination">
+        <% const pagination = logPagination; %>
+        <%- include('pagination') %>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="tab-panel <%= activeUsageTab === 'providers' ? 'active' : '' %>" data-tab-panel="providers">
+    <div class="panel-body flush">
+      <% if (analytics.byProvider.length === 0) { %>
+        <div class="empty"><p>No usage recorded yet.</p></div>
+      <% } else { %>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Provider</th><th>Requests</th></tr></thead>
+          <tbody>
+            <% analytics.byProvider.forEach(function (row) { %>
+              <tr><td><%= row.name %></td><td><%= formatNumber(row.count) %></td></tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (isAdminUsage) { %>
+    <div class="tab-panel <%= activeUsageTab === 'users' ? 'active' : '' %>" data-tab-panel="users">
+      <div class="panel-body flush">
+        <% if (analytics.byUser.length === 0) { %>
+          <div class="empty"><p>No usage recorded yet.</p></div>
+        <% } else { %>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>User</th><th>Requests</th></tr></thead>
+            <tbody>
+              <% analytics.byUser.forEach(function (row) { %>
+                <tr><td><%= row.name %><br><small class="muted"><%= row.email %></small></td><td><%= formatNumber(row.count) %></td></tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="tab-panel <%= activeUsageTab === 'endpoints' ? 'active' : '' %>" data-tab-panel="endpoints">
+      <div class="panel-body flush">
+        <% if (analytics.byEndpoint.length === 0) { %>
+          <div class="empty"><p>No usage recorded yet.</p></div>
+        <% } else { %>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Endpoint</th><th>Requests</th></tr></thead>
+            <tbody>
+              <% analytics.byEndpoint.forEach(function (row) { %>
+                <tr><td><code><%= row.endpoint %></code></td><td><%= formatNumber(row.count) %></td></tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+        <% } %>
       </div>
     </div>
   <% } %>
 </div>
 
-<% if (isAdminUsage) { %>
-  <div class="panel">
-    <div class="panel-head"><h2>By endpoint</h2></div>
-    <div class="panel-body flush">
-      <table class="data-table">
-        <thead><tr><th>Endpoint</th><th>Requests</th></tr></thead>
-        <tbody>
-          <% analytics.byEndpoint.forEach(function (row) { %>
-            <tr><td><code><%= row.endpoint %></code></td><td><%= formatNumber(row.count) %></td></tr>
-          <% }); %>
-        </tbody>
-      </table>
+<div class="modal-bg" id="verificationDetailModal">
+  <div class="modal-box modal-box-lg">
+    <div class="modal-head">
+      <h3 id="verificationDetailTitle">Verification</h3>
+      <button type="button" class="modal-close" data-close-modal="verificationDetailModal" aria-label="Close">&times;</button>
+    </div>
+    <div id="verificationDetailBody" class="verification-detail-modal-body">
+      <p class="muted verification-modal-loading">Loading…</p>
     </div>
   </div>
-<% } %>
+</div>
 
 <script type="application/json" id="usageChartData"><%- JSON.stringify(analytics.charts) %></script>
