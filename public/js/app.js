@@ -460,6 +460,137 @@
     verifyMoreToggle.textContent = open ? 'Hide options' : 'More options';
   });
 
+  const verifyForm = document.getElementById('verifyForm');
+  const verifyResultPanel = document.getElementById('verifyResultPanel');
+  const verifySubmitBtn = document.getElementById('verifySubmitBtn');
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatVerifyDate(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  }
+
+  function renderVerifyResult(payload) {
+    if (!verifyResultPanel) return;
+
+    if (!payload || payload.success === false) {
+      const err = payload?.error || {};
+      verifyResultPanel.innerHTML =
+        '<div class="alert alert-err">' + escapeHtml(err.message || 'Verification failed') + '</div>' +
+        '<dl class="meta-list">' +
+          '<div><dt>Error code</dt><dd>' + escapeHtml(err.code || 'VERIFICATION_FAILED') + '</dd></div>' +
+          '<div><dt>Error message</dt><dd>' + escapeHtml(err.message || 'Verification failed') + '</dd></div>' +
+        '</dl>';
+      return;
+    }
+
+    const result = payload.data || {};
+    let html = '';
+
+    if (result.warning) {
+      html += '<div class="alert alert-warn">' + escapeHtml(result.warning) + '</div>';
+    }
+
+    if (result.verified) {
+      html += '<div class="alert alert-ok">Verified</div>' +
+        '<dl class="meta-list">' +
+          '<div><dt>Provider</dt><dd>' + escapeHtml(result.providerName || result.provider || '—') + '</dd></div>' +
+          '<div><dt>Reference</dt><dd>' + escapeHtml(result.reference || '—') + '</dd></div>' +
+          '<div><dt>Amount</dt><dd>' + (result.amount != null ? escapeHtml(result.amount + ' ' + (result.currency || 'ETB')) : '—') + '</dd></div>' +
+          '<div><dt>Currency</dt><dd>' + escapeHtml(result.currency || '—') + '</dd></div>' +
+          '<div><dt>Sender</dt><dd>' + escapeHtml(result.sender || '—') + '</dd></div>' +
+          '<div><dt>Receiver</dt><dd>' + escapeHtml(result.receiver || '—') + '</dd></div>' +
+          '<div><dt>Transaction date</dt><dd>' + escapeHtml(formatVerifyDate(result.transactionDate)) + '</dd></div>' +
+          '<div><dt>Risk score</dt><dd>' + (result.riskScore == null ? '—' : escapeHtml(result.riskScore)) + '</dd></div>' +
+          '<div><dt>Risk flags</dt><dd>' + escapeHtml((result.riskFlags && result.riskFlags.length) ? result.riskFlags.join(', ') : 'None') + '</dd></div>' +
+          '<div><dt>Request ID</dt><dd><code>' + escapeHtml(result.requestId || '—') + '</code></dd></div>' +
+        '</dl>';
+    } else {
+      html += '<div class="alert alert-err">' + escapeHtml(result.status || 'FAILED') + '</div>' +
+        '<dl class="meta-list">' +
+          '<div><dt>Error code</dt><dd>' + escapeHtml(result.errorCode || result.status || 'VERIFICATION_FAILED') + '</dd></div>' +
+          '<div><dt>Error message</dt><dd>' + escapeHtml(result.errorMessage || 'Verification failed') + '</dd></div>' +
+          (result.provider ? '<div><dt>Provider</dt><dd>' + escapeHtml(result.provider) + '</dd></div>' : '') +
+          (result.reference ? '<div><dt>Reference</dt><dd>' + escapeHtml(result.reference) + '</dd></div>' : '') +
+        '</dl>';
+    }
+
+    verifyResultPanel.innerHTML = html;
+  }
+
+  verifyForm?.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (!verifySubmitBtn) return;
+
+    verifySubmitBtn.disabled = true;
+    verifySubmitBtn.textContent = 'Verifying…';
+    if (verifyResultPanel) {
+      verifyResultPanel.innerHTML = '<p class="muted verify-loading">Running verification…</p>';
+    }
+
+    const formData = new FormData(verifyForm);
+    const amountRaw = String(formData.get('amount') || '').trim();
+    const payload = {
+      provider: String(formData.get('provider') || '').trim(),
+      reference: String(formData.get('reference') || '').trim(),
+    };
+    if (amountRaw) payload.amount = Number(amountRaw);
+    const sender = String(formData.get('sender') || '').trim();
+    const receiver = String(formData.get('receiver') || '').trim();
+    if (sender) payload.sender = sender;
+    if (receiver) payload.receiver = receiver;
+
+    fetch('/app/verify', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+      .then(function (response) {
+        return response.text().then(function (text) {
+          let body = null;
+          try {
+            body = text ? JSON.parse(text) : null;
+          } catch (_err) {
+            body = {
+              success: false,
+              error: { message: 'Unexpected server response', code: 'INVALID_RESPONSE' },
+            };
+          }
+          return { ok: response.ok, body: body };
+        });
+      })
+      .then(function (result) {
+        if (result.ok && result.body.success) {
+          renderVerifyResult(result.body);
+        } else {
+          renderVerifyResult(result.body);
+        }
+      })
+      .catch(function () {
+        renderVerifyResult({
+          success: false,
+          error: { message: 'Could not reach the server. Try again.', code: 'NETWORK_ERROR' },
+        });
+      })
+      .finally(function () {
+        verifySubmitBtn.disabled = false;
+        verifySubmitBtn.textContent = 'Run verification';
+      });
+  });
+
   const toastStack = document.getElementById('toastStack');
   document.querySelectorAll('[data-toast]').forEach(function (el) {
     if (!toastStack) return;

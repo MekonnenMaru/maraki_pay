@@ -6,6 +6,7 @@ import {
   getVerificationDetail,
   deleteVerification,
 } from '../verification/verification.service';
+import { verifySchema } from '../verification/verification.schema';
 import {
   createApiKey,
   listApiKeys,
@@ -475,30 +476,27 @@ export async function verifyPage(req: Request, res: Response) {
 }
 
 export async function verifyAction(req: Request, res: Response) {
-  const [profile, providers] = await Promise.all([
-    getSubscriberProfile(req.user!.id),
-    listProvidersFromDb({ activeOnly: true }),
-  ]);
-  const locals = subscriberLocals(req, {
-    title: 'Verify',
-    pageTitle: 'Verify a payment',
-    pageSubtitle: 'Test a transaction against a live provider adapter',
-    activeNav: 'verify',
-    planLabel: await labelForPlan(profile.plan),
-  });
+  const wantsJson =
+    req.get('X-Requested-With') === 'XMLHttpRequest' ||
+    req.accepts(['json', 'html']) === 'json';
 
   try {
+    const parsed = verifySchema.safeParse({
+      provider: req.body.provider,
+      reference: req.body.reference,
+      amount: req.body.amount != null && req.body.amount !== '' ? Number(req.body.amount) : undefined,
+      sender: req.body.sender || undefined,
+      receiver: req.body.receiver || undefined,
+      merchantAccount: req.body.merchantAccount || undefined,
+    });
+    if (!parsed.success) {
+      throw new AppError(parsed.error.errors[0]?.message || 'Invalid verification request', 400);
+    }
+
     const meta = getRequestMeta(req);
     const result = await verifyTransaction(
       req.user!.id,
-      {
-        provider: req.body.provider,
-        reference: req.body.reference,
-        amount: req.body.amount ? Number(req.body.amount) : undefined,
-        sender: req.body.sender || undefined,
-        receiver: req.body.receiver || undefined,
-        merchantAccount: req.body.merchantAccount || undefined,
-      },
+      parsed.data,
       {
         endpoint: '/app/verify',
         method: 'POST',
@@ -506,13 +504,53 @@ export async function verifyAction(req: Request, res: Response) {
         userAgent: meta.userAgent,
       },
     );
-    res.render('pages/verify', { ...locals, providers, result, error: null });
+
+    if (wantsJson) {
+      return res.json({ success: true, data: result });
+    }
+
+    const [profile, providers] = await Promise.all([
+      getSubscriberProfile(req.user!.id),
+      listProvidersFromDb({ activeOnly: true }),
+    ]);
+    return res.render('pages/verify', {
+      ...subscriberLocals(req, {
+        title: 'Verify',
+        pageTitle: 'Verify a payment',
+        pageSubtitle: 'Test a transaction against a live provider adapter',
+        activeNav: 'verify',
+        planLabel: await labelForPlan(profile.plan),
+      }),
+      providers,
+      result,
+      error: null,
+    });
   } catch (err) {
     const message = err instanceof AppError ? err.message : 'Verification failed';
-    res.render('pages/verify', {
-      ...locals,
+    const code = err instanceof AppError ? err.code : 'VERIFICATION_FAILED';
+    const status = err instanceof AppError ? err.statusCode : 500;
+
+    if (wantsJson) {
+      return res.status(status).json({
+        success: false,
+        error: { message, code },
+      });
+    }
+
+    const [profile, providers] = await Promise.all([
+      getSubscriberProfile(req.user!.id),
+      listProvidersFromDb({ activeOnly: true }),
+    ]);
+    return res.render('pages/verify', {
+      ...subscriberLocals(req, {
+        title: 'Verify',
+        pageTitle: 'Verify a payment',
+        pageSubtitle: 'Test a transaction against a live provider adapter',
+        activeNav: 'verify',
+        planLabel: await labelForPlan(profile.plan),
+      }),
       providers,
-      result: err instanceof AppError ? { verified: false, status: err.code, errorCode: err.code, errorMessage: message } : null,
+      result: { verified: false, status: code, errorCode: code, errorMessage: message },
       error: message,
     });
   }

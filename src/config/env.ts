@@ -26,9 +26,22 @@ const envSchema = z.object({
 
   /** Public HTTPS origin for docs examples, e.g. https://pay.maraki.et */
   PUBLIC_APP_URL: z.string().url().optional(),
+
+  /** Express trust proxy hops — required behind nginx/Caddy (set to 1). */
+  TRUST_PROXY: z.string().optional(),
 });
 
 const config = envSchema.parse(process.env);
+
+function resolveTrustProxy(raw: string | undefined, nodeEnv: string): boolean | number {
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  if (raw != null && raw.trim() !== '') {
+    const hops = Number(raw);
+    if (Number.isFinite(hops)) return hops;
+  }
+  return nodeEnv === 'production' ? 1 : false;
+}
 
 const databaseUrl =
   config.DATABASE_URL ||
@@ -36,5 +49,6 @@ const databaseUrl =
 
 export const env = {
   ...config,
-  DATABASE_URL: databaseUrl, // add or replace the DATABASE_URL property with the constructed URL
+  DATABASE_URL: databaseUrl,
+  trustProxy: resolveTrustProxy(config.TRUST_PROXY, config.NODE_ENV),
 };

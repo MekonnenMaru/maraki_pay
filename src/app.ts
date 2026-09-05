@@ -11,8 +11,11 @@ import apiRoutes from './routes/index';
 import webRoutes from './features/web/web.routes';
 import bingoCompatRoutes from './features/bingo-compat/bingo-compat.routes';
 import { optionalAuth } from './features/auth/auth.middleware';
+import { env } from './config/env';
 
 const app = express();
+
+app.set('trust proxy', env.trustProxy);
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(process.cwd(), 'views'));
