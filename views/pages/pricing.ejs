@@ -1,50 +1,66 @@
 <%- include('../partials/landing-header') %>
 
-<section class="pricing-page">
+<section class="pricing-page" data-pricing-page>
   <header class="pricing-hero">
     <p class="docs-eyebrow">Pricing</p>
-    <h1>Simple plans for Ethiopian payment verification.</h1>
+    <h1>Pick your plan</h1>
     <p class="docs-lead">
-      Start free, upgrade when volume grows, and buy credit packs any month you need a top-up.
-      Limits and prices come from the live catalog — what you see here is what you get.
+      Subscribe for API access and a monthly verification allowance. Pay once per period via Telebirr or bank transfer,
+      then renew before your access end date. Need extra checks this month only? Use credit packs.
     </p>
   </header>
 
   <section class="pricing-section" id="plans" aria-labelledby="plans-heading">
-    <div class="pricing-section-head">
-      <h2 id="plans-heading">Subscription plans</h2>
-      <p>Monthly verification allowance. Upgrade anytime from your account.</p>
+    <div class="pricing-section-head pricing-section-head-row">
+      <div>
+        <h2 id="plans-heading">Subscription plans</h2>
+        <p>Limits reset each calendar month while your subscription is active.</p>
+      </div>
+      <p class="pricing-billing-toggle" data-pricing-billing role="group" aria-label="Billing period">
+        <span class="pricing-billing-option is-active" data-period="monthly" tabindex="0" role="button" aria-pressed="true">Monthly</span>
+        <span class="pricing-billing-sep" aria-hidden="true">·</span>
+        <span class="pricing-billing-option" data-period="yearly" tabindex="0" role="button" aria-pressed="false">Yearly</span>
+      </p>
     </div>
-
     <% if (!plans.length) { %>
       <p class="muted">No active plans are published yet.</p>
     <% } else { %>
       <div class="pricing-grid">
         <% plans.forEach(function (p) {
-          const featured = p.isDefault;
+          const monthlyTerm = pickPlanTermForPeriod(p.terms, 'monthly');
+          const yearlyTerm = pickPlanTermForPeriod(p.terms, 'yearly');
+          const savings = yearlySavingsPercent(monthlyTerm, yearlyTerm);
+          const featured = p.code === 'PRO';
+          const checkoutBase = '/checkout/plan/' + encodeURIComponent(p.code);
         %>
-          <article class="pricing-card <%= featured ? 'is-featured' : '' %>">
+          <article
+            class="pricing-card <%= featured ? 'is-featured' : '' %>"
+            data-pricing-card
+            data-plan-code="<%= p.code %>"
+            data-is-free="<%= p.isDefault ? '1' : '0' %>"
+            data-monthly-term="<%= monthlyTerm ? monthlyTerm.id : '' %>"
+            data-yearly-term="<%= yearlyTerm ? yearlyTerm.id : '' %>"
+            data-monthly-price="<%= monthlyTerm ? formatTermPrice(monthlyTerm) : (p.isDefault ? '0 ETB' : planDisplayFromTerms(p)) %>"
+            data-yearly-price="<%= yearlyTerm ? formatTermPrice(yearlyTerm) : '' %>"
+            data-yearly-savings="<%= savings != null ? savings : '' %>"
+            data-checkout-base="<%= checkoutBase %>"
+          >
             <% if (featured) { %><span class="pricing-badge">Popular</span><% } %>
             <h3><%= p.label %></h3>
-            <p class="pricing-price"><%= formatPlanPrice(p.priceEtb) %></p>
-            <p class="pricing-meta"><%= formatNumber(p.monthlyLimit) %> verifications / month</p>
-            <% if (p.description) { %>
-              <p class="pricing-desc"><%= p.description %></p>
-            <% } %>
-            <ul class="pricing-features">
-              <li>Normalized JSON for every provider</li>
-              <li>API keys &amp; verification logs</li>
-              <li>Radar usage guardrails</li>
-            </ul>
-              <% if (user) { %>
-                <% if (p.priceEtb <= 0) { %>
-                  <a href="/subscription?tab=subscription" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta">Switch free</a>
-                <% } else { %>
-                  <a href="/checkout/plan/<%= p.code %>" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta">Choose plan</a>
-                <% } %>
+            <p class="pricing-price" data-pricing-price><%= monthlyTerm ? formatTermPrice(monthlyTerm) : (p.isDefault ? '0 ETB' : planDisplayFromTerms(p)) %></p>
+            <% if (p.description) { %><p class="pricing-desc"><%= p.description %></p><% } %>
+            <%- include('../partials/plan-offer-and-features', { p: p, dataPricingOffer: true }) %>
+            <% if (user) { %>
+              <% if (p.isDefault) { %>
+                <a href="/subscription?tab=subscription" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta" data-pricing-cta>Switch free</a>
+              <% } else if (p.terms && p.terms.length) { %>
+                <a href="<%= checkoutBase %><%= monthlyTerm ? ('?term=' + encodeURIComponent(monthlyTerm.id)) : '' %>" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta" data-pricing-cta>Subscribe</a>
               <% } else { %>
-              <a href="/register" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta">
-                <%= p.priceEtb <= 0 ? 'Start free' : 'Get started' %>
+                <span class="muted">Coming soon</span>
+              <% } %>
+            <% } else { %>
+              <a href="/register" class="btn <%= featured ? '' : 'btn-outline' %> pricing-cta" data-pricing-cta>
+                <%= p.isDefault ? 'Start free' : 'Get started' %>
               </a>
             <% } %>
           </article>
@@ -56,7 +72,7 @@
   <section class="pricing-section" id="packs" aria-labelledby="packs-heading">
     <div class="pricing-section-head">
       <h2 id="packs-heading">Credit packs</h2>
-      <p>One-time top-ups for the current month when you outgrow your plan limit.</p>
+      <p>One-time top-ups for the current calendar month when you outgrow your plan limit. Packs do not extend subscription access.</p>
     </div>
 
     <% if (!packs.length) { %>
@@ -67,7 +83,7 @@
           <article class="pricing-pack">
             <div>
               <h3><%= pack.label %></h3>
-              <p class="pricing-meta"><%= formatNumber(pack.credits) %> verifications</p>
+              <p class="pricing-meta"><%= formatNumber(pack.credits) %> extra verifications</p>
             </div>
             <div class="pricing-pack-side">
               <p class="pricing-price"><%= pack.priceEtb.toLocaleString() %> ETB</p>
@@ -85,6 +101,38 @@
         <% }); %>
       </div>
     <% } %>
+  </section>
+
+  <section class="pricing-section pricing-faq" id="faq" aria-labelledby="faq-heading">
+    <div class="pricing-section-head">
+      <h2 id="faq-heading">Frequently asked questions</h2>
+    </div>
+    <div class="pricing-faq-list">
+      <details class="pricing-faq-item">
+        <summary>Which plan should I choose?</summary>
+        <p>Start on Free to integrate and test with a small monthly allowance. Move to Pro or Business when you need production volume. Buy a credit pack if you hit your limit once in a while without changing plan.</p>
+      </details>
+      <details class="pricing-faq-item">
+        <summary>How do monthly and yearly billing work?</summary>
+        <p>You pay once per term (30 days or 365 days) via checkout. Your account stays on that plan until the <strong>Valid until</strong> date on Subscription. Choose yearly on this page to see the discounted annual price.</p>
+      </details>
+      <details class="pricing-faq-item">
+        <summary>What happens when I renew or upgrade?</summary>
+        <p>Renewing the same plan before expiry extends your access from your current end date. Upgrading to a higher plan applies the new monthly limit; checkout confirms the new subscription term.</p>
+      </details>
+      <details class="pricing-faq-item">
+        <summary>Do plan credits roll over?</summary>
+        <p>Your plan allowance applies per calendar month while subscribed. Unused checks in a month do not roll to the next month. Credit packs add extra checks for the current month only and are separate from your subscription period.</p>
+      </details>
+      <details class="pricing-faq-item">
+        <summary>What if my subscription expires?</summary>
+        <p>After <strong>Valid until</strong>, you are moved to Free and verification stops until you subscribe again. Your API keys and history remain; renew from Subscription or this page.</p>
+      </details>
+      <details class="pricing-faq-item">
+        <summary>How does the Developer API work?</summary>
+        <p>Send a reference (and optional amount/receiver) with your API key. Maraki Pay returns normalized JSON from Telebirr, CBE, and other supported providers. See <a href="/docs">API documentation</a> for endpoints and examples.</p>
+      </details>
+    </div>
   </section>
 
   <section class="pricing-footnote">

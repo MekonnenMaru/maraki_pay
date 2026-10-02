@@ -24,7 +24,20 @@
       <div class="panel-body">
         <dl class="meta-list">
           <div><dt>Plan</dt><dd><%= planLabel %></dd></div>
-          <div><dt>Status</dt><dd><span class="badge badge-<%= profile.isActive ? 'ok' : 'off' %>"><%= profile.isActive ? 'Active' : 'Suspended' %></span></dd></div>
+          <div><dt>Status</dt><dd>
+            <% if (profile.plan === defaultPlanCode) { %>
+              <span class="badge badge-ok">Free tier</span>
+            <% } else if (subscription.expired) { %>
+              <span class="badge badge-off">Expired</span>
+            <% } else if (subscription.active) { %>
+              <span class="badge badge-ok">Active</span>
+            <% } else { %>
+              <span class="badge badge-warn">Inactive</span>
+            <% } %>
+          </dd></div>
+          <% if (profile.plan !== defaultPlanCode && profile.planValidUntil) { %>
+            <div><dt>Valid until</dt><dd><%= formatDate(profile.planValidUntil) %><% if (subscription.daysRemaining != null) { %> · <%= subscription.daysRemaining %> day<%= subscription.daysRemaining === 1 ? '' : 's' %> left<% } %></dd></div>
+          <% } %>
           <div><dt>Plan limit</dt><dd><%= formatNumber(quota.planLimit) %> / mo</dd></div>
           <div><dt>Bought this month</dt><dd><%= formatNumber(quota.topUpThisMonth) %></dd></div>
           <div><dt>Effective quota</dt><dd><%= formatNumber(quota.effectiveLimit) %></dd></div>
@@ -57,7 +70,7 @@
   <div class="panel">
     <div class="panel-head">
       <h2>Change plan</h2>
-      <span class="muted">Upgrade anytime. Paid plans go through checkout and admin confirmation.</span>
+      <span class="muted">Paid plans are real subscriptions (monthly or yearly). Renew before expiry to keep your limit.</span>
     </div>
     <div class="panel-body">
       <div class="plan-grid">
@@ -69,20 +82,25 @@
         %>
           <div class="plan-card <%= current ? 'current' : '' %>">
             <h3><%= p.label %></h3>
-            <p style="font-size:1.2rem;font-weight:700;color:var(--brand);margin:0.35rem 0"><%= formatPlanPrice(p.priceEtb) %></p>
-            <p class="muted"><%= formatNumber(p.monthlyLimit) %> verifications / mo</p>
-            <% if (p.description) { %><p class="muted" style="font-size:0.8rem"><%= p.description %></p><% } %>
+            <p style="font-size:1.2rem;font-weight:700;color:var(--brand);margin:0.35rem 0"><%= planDisplayFromTerms(p) %></p>
+            <% if (p.description) { %><p class="muted" style="font-size:0.8rem;margin-bottom:0.5rem"><%= p.description %></p><% } %>
+            <%- include('../partials/plan-offer-and-features', { p: p }) %>
             <% if (current) { %>
               <span class="badge badge-ok" style="margin-top:0.85rem">Current plan</span>
-            <% } else if (p.priceEtb <= 0) { %>
+              <% if (p.code !== defaultPlanCode && p.terms && p.terms.length) { %>
+                <a href="/checkout/plan/<%= encodeURIComponent(p.code) %>" class="btn btn-sm" style="margin-top:0.65rem;display:inline-block">Renew / extend</a>
+              <% } %>
+            <% } else if (p.code === defaultPlanCode) { %>
               <form method="POST" action="/subscription/plan" style="margin-top:0.85rem" data-confirm="Switch to <%= p.label %>?">
                 <input type="hidden" name="plan" value="<%= p.code %>">
                 <button class="btn btn-sm btn-outline" type="submit">Switch to <%= p.label %></button>
               </form>
-            <% } else { %>
+            <% } else if (p.terms && p.terms.length) { %>
               <a href="/checkout/plan/<%= encodeURIComponent(p.code) %>" class="btn btn-sm <%= upgrading ? '' : 'btn-outline' %>" style="margin-top:0.85rem">
-                <%= upgrading ? 'Upgrade' : (downgrading ? 'Downgrade' : 'Switch') %> — pay <%= formatPlanPrice(p.priceEtb) %>
+                <%= upgrading ? 'Subscribe' : (downgrading ? 'Switch at expiry' : 'Subscribe') %>
               </a>
+            <% } else { %>
+              <span class="muted" style="font-size:0.8rem">Not available — no billing terms</span>
             <% } %>
           </div>
         <% }); %>

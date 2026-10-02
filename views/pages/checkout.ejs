@@ -9,8 +9,8 @@
     <% if (kind === 'PLAN' && plan) { %>
       <dl class="meta-list">
         <div><dt>Plan</dt><dd><strong><%= plan.label %></strong></dd></div>
-        <div><dt>Monthly limit</dt><dd><%= formatNumber(plan.monthlyLimit) %> verifications</dd></div>
-        <div><dt>Amount due</dt><dd><strong><%= formatPlanPrice(plan.priceEtb) %></strong></dd></div>
+        <div><dt>Monthly limit</dt><dd><%= formatNumber(plan.monthlyLimit) %> verifications / calendar month</dd></div>
+        <div><dt>Access</dt><dd>Full plan features until subscription end date</dd></div>
       </dl>
     <% } else if (pack) { %>
       <dl class="meta-list">
@@ -26,8 +26,20 @@
   <div class="panel-head"><h2>Choose payment method</h2></div>
   <div class="panel-body">
     <form method="POST" action="<%= kind === 'PLAN' ? '/subscription/plan' : '/credits/purchase' %>" class="pay-methods">
-      <% if (kind === 'PLAN' && plan) { %>
+      <% if (kind === 'PLAN' && plan && typeof terms !== 'undefined' && terms.length) { %>
         <input type="hidden" name="plan" value="<%= plan.code %>">
+        <fieldset style="border:0;padding:0;margin:0 0 1rem">
+          <legend class="lbl" style="margin-bottom:0.5rem">Billing period</legend>
+          <% terms.forEach(function (t) { %>
+            <label class="pay-method-card" style="margin-bottom:0.5rem">
+              <input type="radio" name="planTermId" value="<%= t.id %>" <%= t.id === selectedTermId ? 'checked' : '' %> required>
+              <span>
+                <strong><%= t.label %></strong>
+                <small><%= formatTermPrice(t) %> · <%= t.periodDays %> days access</small>
+              </span>
+            </label>
+          <% }); %>
+        </fieldset>
       <% } else if (pack) { %>
         <input type="hidden" name="packId" value="<%= pack.id %>">
       <% } %>

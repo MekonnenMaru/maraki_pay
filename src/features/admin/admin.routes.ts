@@ -31,6 +31,9 @@ import {
   createPlanAction,
   updatePlanCatalogAction,
   deletePlanAction,
+  createPlanTermAction,
+  updatePlanTermAction,
+  deletePlanTermAction,
   createPackAction,
   updatePackAction,
   deletePackAction,
@@ -89,6 +92,9 @@ router.get('/settings', settingsPage);
 router.post('/settings/plans', createPlanAction);
 router.post('/settings/plans/:id', updatePlanCatalogAction);
 router.post('/settings/plans/:id/delete', deletePlanAction);
+router.post('/settings/plans/:planId/terms', createPlanTermAction);
+router.post('/settings/plan-terms/:id', updatePlanTermAction);
+router.post('/settings/plan-terms/:id/delete', deletePlanTermAction);
 router.post('/settings/packs', createPackAction);
 router.post('/settings/packs/:id', updatePackAction);
 router.post('/settings/packs/:id/delete', deletePackAction);

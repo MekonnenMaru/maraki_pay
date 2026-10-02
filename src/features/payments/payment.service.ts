@@ -11,12 +11,28 @@ import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { writeAuditLog } from '../audit/audit.service';
 import { paginationMeta, parsePagination } from '../../shared/utils/pagination';
 import {
+  getDefaultPlan,
+  getDefaultPlanTerm,
   requireActiveCreditPack,
   requireActivePlan,
+  requireActivePlanTerm,
   listPlans,
 } from '../catalog/catalog.service';
-import { changeOwnPlan, purchaseVerificationPack } from '../credits/credit.service';
-import { verifyTransaction } from '../verification/verification.service';
+import { purchaseVerificationPack } from '../credits/credit.service';
+import { activatePlanSubscription, switchToFreePlan } from '../subscription/subscription.service';
+import {
+  assertBillingReferenceAvailable,
+  billingReceiverHints,
+  normalizeBillingReference,
+  registerBillingReceipt,
+  verifyPaymentForBilling,
+} from './billing-verify.service';
+import { lockPaymentOrderForUpdate } from './payment-order.lock';
+
+const OPEN_PAYMENT_STATUSES: PaymentOrderStatus[] = [
+  PaymentOrderStatus.AWAITING_PAYMENT,
+  PaymentOrderStatus.SUBMITTED,
+];
 
 export type PaymentMethodInput = {
   code?: string;
@@ -215,17 +231,26 @@ export async function createPlanPaymentOrder(
   planCode: string,
   methodId: string,
   meta: ActorMeta = {},
+  planTermId?: string,
 ) {
   const plan = await requireActivePlan(planCode);
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) throw new ForbiddenError('Account is suspended');
   if (user.role === UserRole.ADMIN) throw new ForbiddenError('Admin accounts do not buy plans');
-  if (user.plan === plan.code) throw new AppError('You are already on this plan', 400);
 
-  if (plan.priceEtb <= 0) {
-    const result = await changeOwnPlan(userId, plan.code, meta);
+  const defaultPlan = await getDefaultPlan();
+  if (plan.code === defaultPlan.code) {
+    const result = await switchToFreePlan(userId, meta);
     return { immediate: true as const, result };
   }
+
+  const term = planTermId
+    ? await requireActivePlanTerm(planTermId)
+    : await getDefaultPlanTerm(plan.id);
+  if (!term) {
+    throw new AppError('No billing term configured for this plan — contact support.', 500);
+  }
+  if (term.planId !== plan.id) throw new AppError('Billing term does not match plan', 400);
 
   const method = await requireActiveMethod(methodId);
   const order = await prisma.paymentOrder.create({
@@ -234,11 +259,12 @@ export async function createPlanPaymentOrder(
       methodId: method.id,
       kind: PaymentOrderKind.PLAN,
       planCode: plan.code,
-      amountEtb: plan.priceEtb,
-      label: `${plan.label} plan`,
+      planTermId: term.id,
+      amountEtb: term.priceEtb,
+      label: `${plan.label} (${term.label})`,
       status: PaymentOrderStatus.AWAITING_PAYMENT,
     },
-    include: { method: true },
+    include: { method: true, planTerm: true },
   });
 
   await writeAuditLog({
@@ -249,7 +275,7 @@ export async function createPlanPaymentOrder(
     description: `Created payment for ${order.label} (${order.amountEtb} ETB)`,
     ipAddress: meta.ipAddress,
     userAgent: meta.userAgent,
-    metadata: { kind: order.kind, planCode: plan.code, methodId: method.id },
+    metadata: { kind: order.kind, planCode: plan.code, planTermId: term.id, methodId: method.id },
   });
 
   return { immediate: false as const, order };
@@ -389,34 +415,91 @@ export async function submitPaymentReference(
   const ref = String(reference || '').trim();
   if (ref.length < 4) throw new AppError('Enter a valid payment reference', 400);
 
-  const order = await getPaymentOrderForUser(orderId, userId);
-  if (
-    order.status !== PaymentOrderStatus.AWAITING_PAYMENT &&
-    order.status !== PaymentOrderStatus.SUBMITTED
-  ) {
-    throw new AppError('This payment can no longer be updated', 400);
+  const submitResult = await prisma.$transaction(async (tx) => {
+    await lockPaymentOrderForUpdate(tx, orderId);
+
+    const order = await tx.paymentOrder.findUnique({
+      where: { id: orderId },
+      include: { method: true, billingReceipt: true },
+    });
+    if (!order || order.userId !== userId) {
+      throw new AppError('Payment order not found', 404);
+    }
+
+    if (order.status === PaymentOrderStatus.PAID || order.billingReceipt) {
+      return { order, autoPaidEarly: true as const, skipAutoVerify: true as const, wroteSubmit: false };
+    }
+
+    if (!OPEN_PAYMENT_STATUSES.includes(order.status)) {
+      throw new AppError('This payment can no longer be updated', 400);
+    }
+
+    const providerCode = order.method?.providerCode?.trim();
+    const storedRef = providerCode
+      ? normalizeBillingReference(providerCode, ref)
+      : ref.slice(0, 120);
+
+    if (providerCode) {
+      await assertBillingReferenceAvailable(providerCode, storedRef, order.id);
+    }
+
+    const sameRef =
+      order.paymentReference != null &&
+      order.paymentReference.trim() === storedRef.slice(0, 120);
+
+    if (order.status === PaymentOrderStatus.SUBMITTED && sameRef && !order.autoVerifyNote) {
+      return {
+        order,
+        autoPaidEarly: false as const,
+        skipAutoVerify: true as const,
+        wroteSubmit: false,
+      };
+    }
+
+    const updated = await tx.paymentOrder.update({
+      where: { id: order.id },
+      data: {
+        paymentReference: storedRef.slice(0, 120),
+        status: PaymentOrderStatus.SUBMITTED,
+        autoVerifyNote: null,
+      },
+      include: { method: true },
+    });
+
+    return {
+      order: updated,
+      autoPaidEarly: false as const,
+      skipAutoVerify: false as const,
+      wroteSubmit: true,
+    };
+  });
+
+  const { order: updated, autoPaidEarly, skipAutoVerify, wroteSubmit } = submitResult;
+
+  if (autoPaidEarly) {
+    return { order: updated, autoPaid: true as const };
   }
 
-  const updated = await prisma.paymentOrder.update({
-    where: { id: order.id },
-    data: {
-      paymentReference: ref.slice(0, 120),
-      status: PaymentOrderStatus.SUBMITTED,
-      autoVerifyNote: null,
-    },
-    include: { method: true },
-  });
+  if (wroteSubmit) {
+    await writeAuditLog({
+      actorUserId: meta.actorUserId ?? userId,
+      action: 'PAYMENT_SUBMITTED',
+      targetType: 'PaymentOrder',
+      targetId: updated.id,
+      description: `Submitted payment reference for ${updated.label}`,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      metadata: { reference: updated.paymentReference },
+    });
+  }
 
-  await writeAuditLog({
-    actorUserId: meta.actorUserId ?? userId,
-    action: 'PAYMENT_SUBMITTED',
-    targetType: 'PaymentOrder',
-    targetId: order.id,
-    description: `Submitted payment reference for ${order.label}`,
-    ipAddress: meta.ipAddress,
-    userAgent: meta.userAgent,
-    metadata: { reference: updated.paymentReference },
-  });
+  if (skipAutoVerify) {
+    return {
+      order: updated,
+      autoPaid: false as const,
+      duplicateSubmit: true as const,
+    };
+  }
 
   if (updated.method?.verificationMode === PaymentVerificationMode.AUTO) {
     const auto = await tryAutoVerifyPaymentOrder(updated.id, meta);
@@ -426,7 +509,7 @@ export async function submitPaymentReference(
     }
     if (auto.note) {
       const pending = await prisma.paymentOrder.update({
-        where: { id: order.id },
+        where: { id: updated.id },
         data: { autoVerifyNote: auto.note },
         include: { method: true },
       });
@@ -438,11 +521,31 @@ export async function submitPaymentReference(
 }
 
 async function tryAutoVerifyPaymentOrder(orderId: string, meta: ActorMeta) {
-  const order = await prisma.paymentOrder.findUnique({
-    where: { id: orderId },
-    include: { method: true },
+  const locked = await prisma.$transaction(async (tx) => {
+    await lockPaymentOrderForUpdate(tx, orderId);
+    const order = await tx.paymentOrder.findUnique({
+      where: { id: orderId },
+      include: { method: true, billingReceipt: true },
+    });
+    if (!order) return { kind: 'missing' as const };
+    if (order.status === PaymentOrderStatus.PAID || order.billingReceipt) {
+      return { kind: 'paid' as const, order };
+    }
+    if (order.status !== PaymentOrderStatus.SUBMITTED) {
+      return { kind: 'not_ready' as const };
+    }
+    return { kind: 'proceed' as const, order };
   });
-  if (!order?.method || order.method.verificationMode !== PaymentVerificationMode.AUTO) {
+
+  if (locked.kind === 'missing' || locked.kind === 'not_ready') {
+    return { autoPaid: false as const };
+  }
+  if (locked.kind === 'paid') {
+    return { autoPaid: true as const };
+  }
+
+  const order = locked.order;
+  if (!order.method || order.method.verificationMode !== PaymentVerificationMode.AUTO) {
     return { autoPaid: false as const };
   }
   if (!order.method.providerCode) {
@@ -456,27 +559,22 @@ async function tryAutoVerifyPaymentOrder(orderId: string, meta: ActorMeta) {
   }
 
   const receiver = normalizeAccount(order.method.accountNumber);
+  const hints = billingReceiverHints(order.method.accountNumber);
   try {
-    const result = await verifyTransaction(
-      order.userId,
-      {
-        provider: order.method.providerCode,
-        reference: order.paymentReference,
-        amount: order.amountEtb,
-        receiver: receiver || undefined,
-        merchantAccount: receiver || undefined,
-      },
-      {
-        billing: true,
-        endpoint: '/internal/payment-verify',
-        method: 'POST',
-        ipAddress: meta.ipAddress,
-        userAgent: meta.userAgent,
-      },
-    );
+    const result = await verifyPaymentForBilling({
+      providerCode: order.method.providerCode,
+      reference: order.paymentReference,
+      amountEtb: order.amountEtb,
+      receiverAccount: receiver,
+      accountSuffix: hints.accountSuffix,
+      phoneNumber: hints.phoneNumber,
+    });
 
     if (result.verified) {
-      await confirmPaymentOrder(order.id, null, meta, { auto: true });
+      await confirmPaymentOrder(order.id, null, meta, {
+        auto: true,
+        billingSnapshot: result.rawResponse,
+      });
       return { autoPaid: true as const };
     }
 
@@ -524,54 +622,129 @@ export async function confirmPaymentOrder(
   orderId: string,
   adminUserId: string | null,
   meta: ActorMeta = {},
-  options: { auto?: boolean } = {},
+  options: { auto?: boolean; billingSnapshot?: Record<string, unknown> } = {},
 ) {
-  const order = await getPaymentOrderAdmin(orderId);
-  if (order.status === PaymentOrderStatus.PAID) throw new AppError('Already marked paid', 400);
-  if (order.status === PaymentOrderStatus.CANCELLED || order.status === PaymentOrderStatus.REJECTED) {
-    throw new AppError('Cannot confirm a closed payment', 400);
-  }
+  const markPaid = await prisma.$transaction(async (tx) => {
+    await lockPaymentOrderForUpdate(tx, orderId);
 
-  if (order.kind === PaymentOrderKind.PLAN) {
-    if (!order.planCode) throw new AppError('Plan payment is missing plan code', 500);
-    await changeOwnPlan(order.userId, order.planCode, {
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
+    const order = await tx.paymentOrder.findUnique({
+      where: { id: orderId },
+      include: {
+        method: true,
+        user: { select: { id: true, name: true, email: true, plan: true } },
+        billingReceipt: true,
+      },
     });
-  } else if (order.kind === PaymentOrderKind.CREDIT_PACK) {
-    if (!order.creditPackId) throw new AppError('Pack payment is missing pack id', 500);
-    await purchaseVerificationPack(order.userId, order.creditPackId, {
-      actorUserId: adminUserId ?? order.userId,
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
-    });
-  }
+    if (!order) throw new AppError('Payment order not found', 404);
 
-  const updated = await prisma.paymentOrder.update({
-    where: { id: order.id },
-    data: {
-      status: PaymentOrderStatus.PAID,
-      paidAt: new Date(),
-      reviewedById: adminUserId,
-      autoVerifyNote: options.auto ? null : undefined,
-    },
-    include: { method: true, user: { select: { id: true, name: true, email: true } } },
+    if (order.status === PaymentOrderStatus.PAID || order.billingReceipt) {
+      return { order, alreadyPaid: true as const };
+    }
+    if (order.status === PaymentOrderStatus.CANCELLED || order.status === PaymentOrderStatus.REJECTED) {
+      throw new AppError('Cannot confirm a closed payment', 400);
+    }
+    if (!OPEN_PAYMENT_STATUSES.includes(order.status)) {
+      throw new AppError('Cannot confirm this payment in its current state', 400);
+    }
+
+    const providerCode = order.method?.providerCode?.trim();
+    const paymentReference = order.paymentReference?.trim();
+    if (providerCode && paymentReference) {
+      await assertBillingReferenceAvailable(providerCode, paymentReference, order.id);
+    }
+
+    const marked = await tx.paymentOrder.updateMany({
+      where: { id: order.id, status: { in: OPEN_PAYMENT_STATUSES } },
+      data: {
+        status: PaymentOrderStatus.PAID,
+        paidAt: new Date(),
+        reviewedById: adminUserId,
+        autoVerifyNote: options.auto ? null : undefined,
+      },
+    });
+    if (marked.count === 0) {
+      const again = await tx.paymentOrder.findUnique({
+        where: { id: orderId },
+        include: {
+          method: true,
+          user: { select: { id: true, name: true, email: true, plan: true } },
+          billingReceipt: true,
+        },
+      });
+      if (again?.status === PaymentOrderStatus.PAID || again?.billingReceipt) {
+        return { order: again, alreadyPaid: true as const };
+      }
+      throw new AppError('Payment could not be confirmed — try again', 409);
+    }
+
+    if (providerCode && paymentReference) {
+      await registerBillingReceipt({
+        providerCode,
+        reference: paymentReference,
+        paymentOrderId: order.id,
+        userId: order.userId,
+        amountEtb: order.amountEtb,
+        rawResponse: options.billingSnapshot,
+        client: tx,
+      });
+    }
+
+    const paid = await tx.paymentOrder.findUnique({
+      where: { id: order.id },
+      include: { method: true, user: { select: { id: true, name: true, email: true } } },
+    });
+    if (!paid) throw new AppError('Payment order not found', 404);
+
+    return { order: paid, alreadyPaid: false as const, grant: order };
   });
+
+  if (markPaid.alreadyPaid) {
+    return markPaid.order;
+  }
+
+  const grantSource = markPaid.grant;
+  if (grantSource.kind === PaymentOrderKind.PLAN) {
+    if (!grantSource.planCode) throw new AppError('Plan payment is missing plan code', 500);
+    let termId = grantSource.planTermId;
+    if (!termId) {
+      const planRow = await requireActivePlan(grantSource.planCode);
+      const fallback = await getDefaultPlanTerm(planRow.id);
+      if (!fallback) throw new AppError('Plan payment is missing billing term', 500);
+      termId = fallback.id;
+    }
+    await activatePlanSubscription(
+      grantSource.userId,
+      grantSource.planCode,
+      termId,
+      {
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        actorUserId: adminUserId ?? grantSource.userId,
+      },
+    );
+  } else if (grantSource.kind === PaymentOrderKind.CREDIT_PACK) {
+    if (!grantSource.creditPackId) throw new AppError('Pack payment is missing pack id', 500);
+    await purchaseVerificationPack(grantSource.userId, grantSource.creditPackId, {
+      actorUserId: adminUserId ?? grantSource.userId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+  }
 
   await writeAuditLog({
-    actorUserId: adminUserId ?? order.userId,
+    actorUserId: adminUserId ?? grantSource.userId,
     action: 'PAYMENT_PAID',
     targetType: 'PaymentOrder',
-    targetId: order.id,
+    targetId: grantSource.id,
     description: options.auto
-      ? `Auto-verified payment for ${order.label} (${order.amountEtb} ETB)`
-      : `Confirmed payment for ${order.label} (${order.amountEtb} ETB)`,
+      ? `Auto-verified payment for ${grantSource.label} (${grantSource.amountEtb} ETB)`
+      : `Confirmed payment for ${grantSource.label} (${grantSource.amountEtb} ETB)`,
     ipAddress: meta.ipAddress,
     userAgent: meta.userAgent,
-    metadata: { userId: order.userId, kind: order.kind, auto: Boolean(options.auto) },
+    metadata: { userId: grantSource.userId, kind: grantSource.kind, auto: Boolean(options.auto) },
   });
 
-  return updated;
+  return markPaid.order;
 }
 
 export async function rejectPaymentOrder(

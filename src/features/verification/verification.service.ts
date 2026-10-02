@@ -9,6 +9,7 @@ import { getProviderAdapter } from '../providers/providers';
 import { extractTelebirrReference } from '../providers/telebirr/telebirr.parser';
 import { getActiveProviderByCode } from '../providers/provider.service';
 import { applyCreditChange, getPurchasedTopUpThisMonth } from '../credits/credit.service';
+import { ensureActiveSubscription } from '../subscription/subscription.service';
 import { recordApiUsage } from '../usage/usage.service';
 import { writeAuditLog } from '../audit/audit.service';
 import { paginationMeta, parsePagination } from '../../shared/utils/pagination';
@@ -136,6 +137,8 @@ export type VerifyResult = ReturnType<typeof formatVerification> & {
 };
 
 async function assertQuota(userId: string) {
+  await ensureActiveSubscription(userId);
+
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) {
     throw new ForbiddenError('Account is suspended');

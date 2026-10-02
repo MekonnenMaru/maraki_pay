@@ -4,7 +4,8 @@ import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { writeAuditLog } from '../audit/audit.service';
 import { paginationMeta, parsePagination } from '../../shared/utils/pagination';
 import { parseOptionalDate, startOfMonth } from '../../shared/utils/requestMeta';
-import { requireActiveCreditPack, requireActivePlan } from '../catalog/catalog.service';
+import { getDefaultPlan, requireActiveCreditPack, requireActivePlan } from '../catalog/catalog.service';
+import { switchToFreePlan } from '../subscription/subscription.service';
 
 type CreditChangeInput = {
   userId: string;
@@ -247,50 +248,16 @@ export async function changeOwnPlan(
   meta: { ipAddress?: string | null; userAgent?: string | null } = {},
 ) {
   const planConfig = await requireActivePlan(planCode);
+  const defaultPlan = await getDefaultPlan();
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) throw new ForbiddenError('Account is suspended');
   if (user.role === UserRole.ADMIN) throw new ForbiddenError('Admin accounts do not change subscriber plans');
   if (user.plan === planConfig.code) throw new AppError('You are already on this plan', 400);
 
-  const previousLimit = user.monthlyLimit;
-  const creditBoost = Math.max(0, planConfig.monthlyLimit - previousLimit);
-
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      plan: planConfig.code,
-      monthlyLimit: planConfig.monthlyLimit,
-    },
-  });
-
-  if (creditBoost > 0) {
-    await applyCreditChange({
-      userId,
-      amount: creditBoost,
-      type: CreditTransactionType.PURCHASE,
-      description: `Plan upgrade to ${planConfig.label} — ${creditBoost} verifications added`,
-      actorUserId: userId,
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
-    });
-  } else {
-    await writeAuditLog({
-      actorUserId: userId,
-      action: 'USER_UPDATED',
-      targetType: 'User',
-      targetId: userId,
-      description: `Changed plan to ${planConfig.label}`,
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
-      metadata: { plan: planConfig.code, monthlyLimit: planConfig.monthlyLimit },
-    });
+  if (planConfig.code === defaultPlan.code) {
+    return switchToFreePlan(userId, meta);
   }
 
-  return {
-    plan: planConfig.code,
-    planLabel: planConfig.label,
-    monthlyLimit: planConfig.monthlyLimit,
-    creditBoost,
-  };
+  throw new AppError('Paid plans require checkout — choose a billing term on the Subscription page.', 400);
 }

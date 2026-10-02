@@ -37,6 +37,11 @@ import {
   updateCreditPack,
   deleteCreditPack,
   formatPlanPrice,
+  formatTermPrice,
+  listAllPlanTerms,
+  createPlanTerm,
+  updatePlanTerm,
+  deletePlanTerm,
 } from '../catalog/catalog.service';
 import {
   getSiteContent,
@@ -442,10 +447,11 @@ export async function webhookDetailPage(req: Request, res: Response) {
 
 export async function settingsPage(req: Request, res: Response) {
   const { getPlatformSettings } = await import('../platform/platform.service');
-  const [profile, plans, packs, defaultPlan, platform] = await Promise.all([
+  const [profile, plans, packs, planTerms, defaultPlan, platform] = await Promise.all([
     getSubscriberProfile(req.user!.id),
     listPlans(),
     listCreditPacks(),
+    listAllPlanTerms(),
     getDefaultPlan(),
     getPlatformSettings(),
   ]);
@@ -459,8 +465,10 @@ export async function settingsPage(req: Request, res: Response) {
     profile,
     plans,
     packs,
+    planTerms,
     tab: typeof req.query.tab === 'string' ? req.query.tab : 'plans',
     formatPlanPrice,
+    formatTermPrice,
     envInfo: {
       nodeEnv: env.NODE_ENV,
       port: env.PORT,
@@ -501,6 +509,30 @@ export function updatePlanCatalogAction(req: Request, res: Response) {
 
 export function deletePlanAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=plans', () => deletePlan(String(req.params.id)));
+}
+
+export function createPlanTermAction(req: Request, res: Response) {
+  return adminAction(req, res, '/admin/settings?tab=terms', () =>
+    createPlanTerm(String(req.params.planId), {
+      ...req.body,
+      isActive: req.body.isActive === 'true' || req.body.isActive === 'on',
+      isDefault: req.body.isDefault === 'true' || req.body.isDefault === 'on',
+    }),
+  );
+}
+
+export function updatePlanTermAction(req: Request, res: Response) {
+  return adminAction(req, res, '/admin/settings?tab=terms', () =>
+    updatePlanTerm(String(req.params.id), {
+      ...req.body,
+      isActive: req.body.isActive === 'true' || req.body.isActive === 'on',
+      isDefault: req.body.isDefault === 'true' || req.body.isDefault === 'on',
+    }),
+  );
+}
+
+export function deletePlanTermAction(req: Request, res: Response) {
+  return adminAction(req, res, '/admin/settings?tab=terms', () => deletePlanTerm(String(req.params.id)));
 }
 
 export function createPackAction(req: Request, res: Response) {

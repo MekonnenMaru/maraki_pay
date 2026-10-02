@@ -1,0 +1,47 @@
+<%
+  const monthlyTerm = typeof pickPlanTermForPeriod === 'function' ? pickPlanTermForPeriod(p.terms, 'monthly') : null;
+  const yearlyTerm = typeof pickPlanTermForPeriod === 'function' ? pickPlanTermForPeriod(p.terms, 'yearly') : null;
+  const offerYearlyText =
+    typeof formatYearlySavingsOffer === 'function'
+      ? formatYearlySavingsOffer(monthlyTerm, yearlyTerm)
+      : null;
+  const offerMonthly = p.isDefault
+    ? 'Free tier — no subscription required'
+    : 'Flexible monthly billing · renew anytime';
+  const offerYearly = offerYearlyText || (yearlyTerm ? 'Yearly billing available at checkout' : '');
+  const pricingToggle = typeof dataPricingOffer !== 'undefined' && dataPricingOffer;
+%>
+<% if (p.isDefault) { %>
+  <p class="plan-offer plan-offer-muted"><%= offerMonthly %></p>
+<% } else if (pricingToggle) { %>
+  <p
+    class="plan-offer plan-offer-text"
+    data-pricing-offer
+    data-offer-monthly="<%= offerMonthly %>"
+    data-offer-yearly="<%= offerYearly %>"
+  ><%= offerMonthly %></p>
+<% } else if (!p.isDefault) { %>
+  <p class="plan-offer plan-offer-text"><%= offerMonthly %></p>
+  <% if (offerYearlyText) { %>
+    <p class="plan-offer plan-offer-text plan-offer-savings"><%= offerYearlyText %></p>
+  <% } else if (yearlyTerm) { %>
+    <p class="plan-offer plan-offer-text plan-offer-savings"><%= offerYearly %></p>
+  <% } %>
+<% } %>
+
+<ul class="plan-includes">
+  <li><strong><%= formatNumber(p.monthlyLimit) %></strong> verifications / calendar month</li>
+  <li>REST API &amp; API keys</li>
+  <li>Dashboard verify &amp; logs</li>
+  <li>Radar usage guardrails</li>
+  <li>Credit packs (this month)</li>
+  <% if (p.isDefault) { %>
+    <li>Ideal for integration testing</li>
+  <% } else if (p.code === 'BUSINESS') { %>
+    <li>Built for high-volume production</li>
+    <li>Monthly or yearly subscription</li>
+  <% } else { %>
+    <li>For growing products &amp; teams</li>
+    <li>Monthly or yearly subscription</li>
+  <% } %>
+</ul>

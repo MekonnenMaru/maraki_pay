@@ -441,6 +441,18 @@
     });
   });
 
+  document.querySelectorAll('form[data-submit-once]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      if (form.dataset.submitOnceLocked === '1') return;
+      form.dataset.submitOnceLocked = '1';
+      const btn = form.querySelector('button[type="submit"]');
+      if (!btn || btn.disabled) return;
+      const label = btn.getAttribute('data-submitting-text');
+      if (label) btn.textContent = label;
+      btn.disabled = true;
+    });
+  });
+
   // Compact filter "More" toggle
   const filterMoreToggle = document.getElementById('filterMoreToggle');
   const filterMore = document.getElementById('filterMore');
@@ -667,6 +679,68 @@
         verifySubmitBtn.textContent = 'Run verification';
       });
   });
+
+  (function initPricingBillingToggle() {
+    const root = document.querySelector('[data-pricing-page]');
+    const toggle = root?.querySelector('[data-pricing-billing]');
+    if (!root || !toggle) return;
+
+    const cards = root.querySelectorAll('[data-pricing-card]');
+    let period = 'monthly';
+
+    function applyPeriod(next) {
+      period = next;
+      toggle.querySelectorAll('.pricing-billing-option').forEach(function (btn) {
+        const on = btn.getAttribute('data-period') === period;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+
+      cards.forEach(function (card) {
+        const isFree = card.getAttribute('data-is-free') === '1';
+        const priceEl = card.querySelector('[data-pricing-price]');
+        const cta = card.querySelector('[data-pricing-cta]');
+        const offerEl = card.querySelector('[data-pricing-offer]');
+        const monthlyPrice = card.getAttribute('data-monthly-price') || '';
+        const yearlyPrice = card.getAttribute('data-yearly-price') || '';
+        const monthlyTerm = card.getAttribute('data-monthly-term') || '';
+        const yearlyTerm = card.getAttribute('data-yearly-term') || '';
+
+        if (priceEl) {
+          if (isFree) priceEl.textContent = '0 ETB';
+          else if (period === 'yearly' && yearlyPrice) priceEl.textContent = yearlyPrice;
+          else priceEl.textContent = monthlyPrice;
+        }
+
+        if (offerEl) {
+          const monthlyMsg = offerEl.getAttribute('data-offer-monthly') || '';
+          const yearlyMsg = offerEl.getAttribute('data-offer-yearly') || '';
+          offerEl.textContent = period === 'yearly' && yearlyMsg ? yearlyMsg : monthlyMsg;
+          offerEl.classList.toggle('plan-offer-savings', period === 'yearly' && Boolean(yearlyMsg));
+        }
+
+        if (cta && cta.getAttribute('href') && cta.getAttribute('href').indexOf('/checkout/plan/') === 0) {
+          const base = card.getAttribute('data-checkout-base') || cta.getAttribute('href').split('?')[0];
+          const termId = period === 'yearly' ? yearlyTerm : monthlyTerm;
+          cta.setAttribute('href', termId ? base + '?term=' + encodeURIComponent(termId) : base);
+        }
+      });
+    }
+
+    toggle.querySelectorAll('.pricing-billing-option').forEach(function (btn) {
+      function select() {
+        const next = btn.getAttribute('data-period');
+        if (next === 'monthly' || next === 'yearly') applyPeriod(next);
+      }
+      btn.addEventListener('click', select);
+      btn.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          select();
+        }
+      });
+    });
+  })();
 
   const toastStack = document.getElementById('toastStack');
   document.querySelectorAll('[data-toast]').forEach(function (el) {

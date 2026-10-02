@@ -2458,6 +2458,115 @@ pre.code, .code {
   color: var(--text-2);
   max-width: 48ch;
 }
+.pricing-section-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.pricing-billing-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.pricing-billing-option {
+  cursor: pointer;
+  color: var(--text-2);
+  border-bottom: 2px solid transparent;
+  padding-bottom: 0.12rem;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  user-select: none;
+}
+.pricing-billing-option.is-active {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+.pricing-billing-sep {
+  color: var(--text-3, var(--text-2));
+  font-weight: 400;
+  opacity: 0.65;
+  user-select: none;
+}
+.plan-offer {
+  margin: 0.45rem 0 0.65rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.plan-offer-text {
+  font-weight: 600;
+  color: var(--text-2);
+  padding-left: 0.65rem;
+  border-left: 3px solid color-mix(in srgb, var(--brand) 45%, var(--border));
+}
+.plan-offer-savings {
+  color: color-mix(in srgb, var(--brand) 82%, #000);
+  border-left-color: var(--brand);
+}
+.plan-offer-muted {
+  color: var(--text-2);
+  font-weight: 600;
+  padding-left: 0.65rem;
+  border-left: 3px solid var(--border);
+}
+.plan-includes {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  flex: 1;
+}
+.plan-includes li {
+  position: relative;
+  padding-left: 1.05rem;
+  color: var(--text-2);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.plan-includes li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.48rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.plan-card .plan-includes {
+  margin-top: 0.35rem;
+}
+.pricing-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 720px;
+}
+.pricing-faq-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.65rem 1rem;
+}
+.pricing-faq-item summary {
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+.pricing-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.pricing-faq-item p {
+  margin: 0.65rem 0 0.25rem;
+  color: var(--text-2);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
 .pricing-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

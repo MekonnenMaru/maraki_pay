@@ -7,7 +7,8 @@ import { dateKey, lastNDays, startOfDay, startOfMonth } from '../../shared/utils
 import { writeAuditLog } from '../audit/audit.service';
 import { lockApiKey, enableApiKey, disableApiKey, deleteApiKey } from '../api-keys/apiKey.service';
 import { getPurchasedTopUpThisMonth } from '../credits/credit.service';
-import { requireActivePlan } from '../catalog/catalog.service';
+import { getDefaultPlan, requireActivePlan } from '../catalog/catalog.service';
+import { addDays, syncSubscriptionStatus } from '../subscription/subscription.service';
 
 type ActorMeta = {
   actorUserId?: string;
@@ -349,15 +350,21 @@ export async function listAllApiKeys() {
 
 export async function updateUserPlan(userId: string, planCode: string, actor?: ActorMeta) {
   const planConfig = await requireActivePlan(planCode);
+  const defaultPlan = await getDefaultPlan();
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new AppError('User not found', 404);
   if (user.role === UserRole.ADMIN) throw new ForbiddenError('Cannot change admin plan');
+
+  const planValidUntil =
+    planConfig.code === defaultPlan.code ? null : addDays(new Date(), 30);
 
   const updated = await prisma.user.update({
     where: { id: userId },
     data: {
       plan: planConfig.code,
       monthlyLimit: planConfig.monthlyLimit,
+      planValidUntil,
+      activePlanTermId: null,
     },
   });
 
@@ -425,6 +432,8 @@ export async function adminDeleteKey(keyId: string) {
 }
 
 export async function getSubscriberProfile(userId: string) {
+  await syncSubscriptionStatus(userId);
+
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -434,6 +443,7 @@ export async function getSubscriberProfile(userId: string) {
       role: true,
       isActive: true,
       plan: true,
+      planValidUntil: true,
       monthlyLimit: true,
       credits: true,
       radarDailyLimit: true,

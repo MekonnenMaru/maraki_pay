@@ -45,9 +45,9 @@
   <div class="panel">
     <div class="panel-head"><h2>Submit payment reference</h2></div>
     <div class="panel-body">
-      <form method="POST" action="/payments/<%= order.id %>/submit" class="inline-form" style="flex-wrap:wrap;gap:0.65rem">
+      <form method="POST" action="/payments/<%= order.id %>/submit" class="inline-form" data-submit-once style="flex-wrap:wrap;gap:0.65rem">
         <input class="input" name="reference" placeholder="Transaction / FT reference" value="<%= order.paymentReference || '' %>" required style="min-width:240px;flex:1">
-        <button class="btn" type="submit">
+        <button class="btn" type="submit" data-submitting-text="<%= order.method && order.method.verificationMode === 'AUTO' ? 'Verifying…' : 'Submitting…' %>">
           <%= order.method && order.method.verificationMode === 'AUTO' ? 'Verify & pay' : 'Submit for review' %>
         </button>
       </form>

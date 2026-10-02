@@ -39,7 +39,15 @@ import {
   requireActivePlan,
   requireActiveCreditPack,
   formatPlanPrice,
+  formatTermPrice,
+  planDisplayFromTerms,
+  pickPlanTermForPeriod,
+  yearlySavingsPercent,
+  formatYearlySavingsOffer,
+  getDefaultPlan,
+  listPlanTerms,
 } from '../catalog/catalog.service';
+import { getSubscriptionSnapshot } from '../subscription/subscription.service';
 import { getSiteContent } from '../cms/cms.service';
 import {
   listPaymentMethods,
@@ -283,15 +291,17 @@ export async function subscriptionPage(req: Request, res: Response) {
   if (tab !== 'credits') delete creditQuery.page;
   if (tab !== 'payments') delete paymentQuery.page;
 
-  const [profile, quota, plans, creditResult, paymentResult, packs] = await Promise.all([
+  const [profile, quota, plans, creditResult, paymentResult, packs, subscription] = await Promise.all([
     getSubscriberProfile(userId),
     getQuotaStatus(userId),
-    listPlans({ activeOnly: true }),
+    listPlans({ activeOnly: true, withTerms: true }),
     listCreditTransactions(creditQuery, { userId }),
     listMyPaymentOrders(userId, paymentQuery),
     listCreditPacks({ activeOnly: true }),
+    getSubscriptionSnapshot(userId),
   ]);
   const current = plans.find((p) => p.code === profile.plan) ?? null;
+  const defaultPlan = await getDefaultPlan();
   res.render('pages/subscription', {
     ...subscriberLocals(req, {
       title: 'Billing',
@@ -306,6 +316,13 @@ export async function subscriptionPage(req: Request, res: Response) {
     currentPlan: current,
     packs,
     formatPlanPrice,
+    formatTermPrice,
+    planDisplayFromTerms,
+    pickPlanTermForPeriod,
+    yearlySavingsPercent,
+    formatYearlySavingsOffer,
+    subscription,
+    defaultPlanCode: defaultPlan.code,
     tab,
     creditItems: creditResult.items,
     creditPagination: creditResult.pagination,
@@ -442,24 +459,30 @@ export async function accountAction(req: Request, res: Response) {
 export async function changePlanAction(req: Request, res: Response) {
   try {
     const planCode = String(req.body.plan || '');
+    const planTermId = String(req.body.planTermId || '').trim() || undefined;
     const methodId = String(req.body.methodId || '');
     const meta = getRequestMeta(req);
 
     if (!methodId) {
       const plan = await requireActivePlan(planCode);
-      if (plan.priceEtb <= 0) {
+      const defaultPlan = await getDefaultPlan();
+      if (plan.code === defaultPlan.code) {
         const result = await changeOwnPlan(req.user!.id, planCode, meta);
         return res.redirect(
           `/subscription?tab=subscription&message=${encodeURIComponent(`Plan changed to ${result.planLabel}.`)}`,
         );
       }
-      return res.redirect(`/checkout/plan/${encodeURIComponent(planCode)}`);
+      const q = planTermId ? `?term=${encodeURIComponent(planTermId)}` : '';
+      return res.redirect(`/checkout/plan/${encodeURIComponent(planCode)}${q}`);
     }
 
-    const created = await createPlanPaymentOrder(req.user!.id, planCode, methodId, {
-      actorUserId: req.user!.id,
-      ...meta,
-    });
+    const created = await createPlanPaymentOrder(
+      req.user!.id,
+      planCode,
+      methodId,
+      { actorUserId: req.user!.id, ...meta },
+      planTermId,
+    );
     if (created.immediate) {
       return res.redirect(
         `/subscription?tab=subscription&message=${encodeURIComponent(`Plan changed to ${created.result.planLabel}.`)}`,
@@ -716,7 +739,7 @@ export async function docsPage(req: Request, res: Response) {
 
 export async function pricingPage(req: Request, res: Response) {
   const [plans, packs, site] = await Promise.all([
-    listPlans({ activeOnly: true }),
+    listPlans({ activeOnly: true, withTerms: true }),
     listCreditPacks({ activeOnly: true }),
     getSiteContent(),
   ]);
@@ -727,6 +750,11 @@ export async function pricingPage(req: Request, res: Response) {
     packs,
     site,
     formatPlanPrice,
+    formatTermPrice,
+    planDisplayFromTerms,
+    pickPlanTermForPeriod,
+    yearlySavingsPercent,
+    formatYearlySavingsOffer,
     activePublicNav: 'pricing',
   });
 }
@@ -734,29 +762,41 @@ export async function pricingPage(req: Request, res: Response) {
 export async function checkoutPlanPage(req: Request, res: Response) {
   const profile = await getSubscriberProfile(req.user!.id);
   const planCode = String(req.params.code || '');
-  const [plan, methods] = await Promise.all([
-    requireActivePlan(planCode),
+  const plan = await requireActivePlan(planCode);
+  const [methods, terms, defaultPlan] = await Promise.all([
     listPaymentMethods({ activeOnly: true }),
+    listPlanTerms(plan.id, { activeOnly: true }),
+    getDefaultPlan(),
   ]);
-  if (plan.priceEtb <= 0) {
+  if (plan.code === defaultPlan.code) {
     return res.redirect(`/subscription?message=${encodeURIComponent('This plan is free — switch from Subscription.')}`);
+  }
+  if (!terms.length) {
+    return res.redirect(`/subscription?error=${encodeURIComponent('No billing terms configured for this plan.')}`);
   }
   if (!methods.length) {
     return res.redirect(`/subscription?error=${encodeURIComponent('No payment methods are available yet.')}`);
   }
+  const selectedTermId =
+    typeof req.query.term === 'string' && req.query.term.trim()
+      ? req.query.term.trim()
+      : terms.find((t) => t.isDefault)?.id ?? terms[0].id;
   res.render('pages/checkout', {
     ...subscriberLocals(req, {
       title: 'Checkout',
       pageTitle: 'Checkout',
-      pageSubtitle: `Pay for ${plan.label}`,
+      pageSubtitle: `Subscribe to ${plan.label}`,
       activeNav: 'billing',
       planLabel: await labelForPlan(profile.plan),
     }),
     kind: 'PLAN',
     plan,
     pack: null,
+    terms,
+    selectedTermId,
     methods,
     formatPlanPrice,
+    formatTermPrice,
   });
 }
 
@@ -813,9 +853,11 @@ export async function submitPaymentAction(req: Request, res: Response) {
     });
     const message = result.autoPaid
       ? 'Payment verified — your purchase is active'
-      : result.autoVerifyNote
-        ? 'Reference submitted — auto verify could not confirm, waiting for admin review'
-        : 'Reference submitted — waiting for confirmation';
+      : 'duplicateSubmit' in result && result.duplicateSubmit
+        ? 'This reference is already being verified — refresh in a moment'
+        : result.autoVerifyNote
+          ? 'Reference submitted — auto verify could not confirm, waiting for admin review'
+          : 'Reference submitted — waiting for confirmation';
     return res.redirect(`/payments/${id}?message=${encodeURIComponent(message)}`);
   } catch (err) {
     const message = err instanceof AppError ? err.message : 'Could not submit reference';

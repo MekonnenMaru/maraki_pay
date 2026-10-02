@@ -52,6 +52,7 @@
 
 <div class="tabs">
   <button type="button" class="tab-btn <%= activeTab === 'plans' ? 'active' : '' %>" data-tab="plans">Subscription plans</button>
+  <button type="button" class="tab-btn <%= activeTab === 'terms' ? 'active' : '' %>" data-tab="terms">Billing terms</button>
   <button type="button" class="tab-btn <%= activeTab === 'packs' ? 'active' : '' %>" data-tab="packs">Credit packs</button>
 </div>
 
@@ -119,6 +120,61 @@
                       <span class="muted" style="font-size:0.75rem">Protected</span>
                     <% } %>
                   </div>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+</div>
+
+<div class="tab-panel <%= activeTab === 'terms' ? 'active' : '' %>" data-tab-panel="terms">
+<div class="panel">
+  <div class="panel-head">
+    <h2>Billing terms</h2>
+    <span class="muted">Monthly / yearly prices and access length for paid plans</span>
+  </div>
+  <div class="panel-body">
+    <form method="POST" action="/admin/settings/plans/<%= plans.find(function(p){ return !p.isDefault && p.isActive }) ? plans.find(function(p){ return !p.isDefault && p.isActive }).id : (plans[0] && plans[0].id) || '' %>/terms" class="inline-form" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:1.25rem">
+      <select class="input" name="_planPicker" id="termPlanPicker" style="min-width:140px" onchange="this.form.action='/admin/settings/plans/'+this.value+'/terms'">
+        <% plans.filter(function(p){ return !p.isDefault; }).forEach(function(p){ %>
+          <option value="<%= p.id %>"><%= p.label %></option>
+        <% }); %>
+      </select>
+      <input class="input" name="code" placeholder="Code e.g. MONTHLY" required style="width:120px">
+      <input class="input" name="label" placeholder="Label" required style="width:120px">
+      <input class="input" type="number" name="priceEtb" min="0" placeholder="Price ETB" required style="width:100px">
+      <input class="input" type="number" name="periodDays" min="1" value="30" placeholder="Days" required style="width:80px">
+      <label class="check-row"><input type="checkbox" name="isDefault" value="true"> Default</label>
+      <button type="submit" class="btn btn-sm">Add term</button>
+    </form>
+    <% if (!planTerms || planTerms.length === 0) { %>
+      <div class="empty"><p>No billing terms yet. Defaults are created on server start for Pro/Business.</p></div>
+    <% } else { %>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>Plan</th><th>Code</th><th>Label</th><th>Price</th><th>Days</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            <% planTerms.forEach(function (t) { %>
+              <tr>
+                <td><code><%= t.plan.code %></code></td>
+                <td><code><%= t.code %></code></td>
+                <td><%= t.label %></td>
+                <td><%= formatTermPrice(t) %></td>
+                <td><%= t.periodDays %></td>
+                <td>
+                  <% if (t.isDefault) { %><span class="badge badge-ok">Default</span><% } %>
+                  <span class="badge badge-<%= t.isActive ? 'ok' : 'off' %>"><%= t.isActive ? 'Active' : 'Off' %></span>
+                </td>
+                <td>
+                  <form method="POST" action="/admin/settings/plan-terms/<%= t.id %>/delete" data-confirm="Delete term <%= t.label %>?">
+                    <button type="submit" class="btn btn-sm btn-ghost-danger">Delete</button>
+                  </form>
                 </td>
               </tr>
             <% }); %>

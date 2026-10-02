@@ -5,6 +5,7 @@ import { env } from './config/env';
 import { initDatabase } from './config/init-database';
 import { connectDatabase } from './config/database';
 import { ensureCatalogDefaults } from './features/catalog/catalog.service';
+import { backfillLegacySubscriptions } from './features/subscription/subscription.service';
 import { ensureSiteDefaults } from './features/cms/cms.service';
 import { ensurePlatformSettings } from './features/platform/platform.service';
 import { ensurePaymentMethodDefaults } from './features/payments/payment.service';
@@ -14,6 +15,7 @@ async function main() {
   await initDatabase();
   await connectDatabase();
   await ensureCatalogDefaults();
+  await backfillLegacySubscriptions();
   await ensureSiteDefaults();
   await ensurePlatformSettings();
   await ensurePaymentMethodDefaults();

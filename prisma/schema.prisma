@@ -114,6 +114,11 @@ model User {
   monthlyLimit Int              @default(100)
   credits      Int              @default(100)
 
+  /// Paid subscription access until (UTC). Null = free tier or no expiry on free.
+  planValidUntil     DateTime?
+  activePlanTermId   String?
+  activePlanTerm     PlanTerm?  @relation(fields: [activePlanTermId], references: [id], onDelete: SetNull)
+
   // Radar — self-imposed monitoring & guardrails (null = off)
   radarDailyLimit     Int?
   radarMonthlyLimit   Int?
@@ -528,6 +533,7 @@ model Plan {
   code         String   @unique
   label        String
   monthlyLimit Int
+  /// Legacy display fallback — checkout uses PlanTerm prices
   priceEtb     Int      @default(0)
   description  String?  @db.Text
   sortOrder    Int      @default(0)
@@ -537,7 +543,32 @@ model Plan {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  terms        PlanTerm[]
+
   @@index([isActive, sortOrder])
+}
+
+/// Billable subscription period for a plan (monthly, yearly, …).
+model PlanTerm {
+  id          String   @id @default(uuid())
+  planId      String
+  plan        Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  code        String
+  label       String
+  priceEtb    Int
+  periodDays  Int
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  isDefault   Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  paymentOrders PaymentOrder[]
+  subscribers   User[]
+
+  @@unique([planId, code])
+  @@index([planId, isActive, sortOrder])
 }
 
 model CreditPack {
@@ -650,6 +681,8 @@ model PaymentOrder {
   status           PaymentOrderStatus @default(AWAITING_PAYMENT)
 
   planCode         String?
+  planTermId       String?
+  planTerm         PlanTerm?          @relation(fields: [planTermId], references: [id], onDelete: SetNull)
   creditPackId     String?
   amountEtb        Int
   label            String
@@ -666,8 +699,25 @@ model PaymentOrder {
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   method           PaymentMethod?     @relation(fields: [methodId], references: [id], onDelete: SetNull)
   reviewedBy       User?              @relation("PaymentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  billingReceipt   BillingPaymentReceipt?
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@index([methodId])
+}
+
+/// One platform payment reference can only unlock billing once (plan/pack).
+model BillingPaymentReceipt {
+  id               String       @id @default(uuid())
+  providerCode     String
+  reference        String
+  paymentOrderId   String       @unique
+  paymentOrder     PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Cascade)
+  userId           String
+  amountEtb        Int
+  verifiedAt       DateTime     @default(now())
+  rawResponse      Json?
+
+  @@unique([providerCode, reference])
+  @@index([userId, verifiedAt])
 }

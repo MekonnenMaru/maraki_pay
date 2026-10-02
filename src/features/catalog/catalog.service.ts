@@ -46,11 +46,206 @@ export function formatPlanPrice(priceEtb: number) {
   return `${priceEtb.toLocaleString()} ETB/mo`;
 }
 
-export async function listPlans(opts: { activeOnly?: boolean } = {}) {
+export function formatTermPrice(term: { priceEtb: number; label: string; periodDays: number }) {
+  if (term.priceEtb <= 0) return '0 ETB';
+  const suffix =
+    term.periodDays >= 360
+      ? '/yr'
+      : term.periodDays >= 85
+        ? '/qtr'
+        : term.periodDays >= 28
+          ? '/mo'
+          : ` / ${term.periodDays}d`;
+  return `${term.priceEtb.toLocaleString()} ETB${suffix}`;
+}
+
+export async function listPlans(opts: { activeOnly?: boolean; withTerms?: boolean } = {}) {
   return prisma.plan.findMany({
     where: opts.activeOnly ? { isActive: true } : undefined,
     orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
+    include: opts.withTerms
+      ? { terms: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { periodDays: 'asc' }] } }
+      : undefined,
   });
+}
+
+export async function listPlanTerms(planId: string, opts: { activeOnly?: boolean } = {}) {
+  return prisma.planTerm.findMany({
+    where: {
+      planId,
+      ...(opts.activeOnly ? { isActive: true } : {}),
+    },
+    orderBy: [{ sortOrder: 'asc' }, { periodDays: 'asc' }],
+  });
+}
+
+export async function listAllPlanTerms() {
+  return prisma.planTerm.findMany({
+    include: { plan: { select: { id: true, code: true, label: true } } },
+    orderBy: [{ plan: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+  });
+}
+
+export async function getPlanTermById(id: string) {
+  return prisma.planTerm.findUnique({ where: { id }, include: { plan: true } });
+}
+
+export async function requireActivePlanTerm(termId: string) {
+  const term = await getPlanTermById(termId);
+  if (!term || !term.isActive || !term.plan.isActive) {
+    throw new AppError('Subscription term not found or inactive', 404);
+  }
+  return term;
+}
+
+export async function getDefaultPlanTerm(planId: string) {
+  const preferred = await prisma.planTerm.findFirst({
+    where: { planId, isActive: true, isDefault: true },
+    orderBy: { sortOrder: 'asc' },
+  });
+  if (preferred) return preferred;
+  return prisma.planTerm.findFirst({
+    where: { planId, isActive: true },
+    orderBy: [{ sortOrder: 'asc' }, { periodDays: 'asc' }],
+  });
+}
+
+export type PlanTermInput = {
+  code?: string;
+  label?: string;
+  priceEtb?: number | string;
+  periodDays?: number | string;
+  sortOrder?: number | string;
+  isActive?: string | boolean | null;
+  isDefault?: string | boolean | null;
+};
+
+export async function createPlanTerm(planId: string, input: PlanTermInput) {
+  const plan = await prisma.plan.findUnique({ where: { id: planId } });
+  if (!plan) throw new AppError('Plan not found', 404);
+
+  const code = slugCode(String(input.code || input.label || 'TERM'));
+  const label = String(input.label || '').trim();
+  if (label.length < 2) throw new AppError('Term label is required', 400);
+
+  const existing = await prisma.planTerm.findUnique({
+    where: { planId_code: { planId, code } },
+  });
+  if (existing) throw new AppError('Term code already exists for this plan', 409);
+
+  const priceEtb = asInt(input.priceEtb ?? 0, 'Price', 0);
+  const periodDays = asInt(input.periodDays ?? 30, 'Period days', 1);
+  const sortOrder = asInt(input.sortOrder ?? 0, 'Sort order', 0);
+  const isActive = asBool(input.isActive, true);
+  const isDefault = asBool(input.isDefault, false);
+
+  return prisma.$transaction(async (tx) => {
+    if (isDefault) {
+      await tx.planTerm.updateMany({ where: { planId }, data: { isDefault: false } });
+    }
+    return tx.planTerm.create({
+      data: { planId, code, label, priceEtb, periodDays, sortOrder, isActive, isDefault },
+    });
+  });
+}
+
+export async function updatePlanTerm(termId: string, input: PlanTermInput) {
+  const term = await prisma.planTerm.findUnique({ where: { id: termId } });
+  if (!term) throw new AppError('Term not found', 404);
+
+  const label = input.label !== undefined ? String(input.label).trim() : term.label;
+  if (label.length < 2) throw new AppError('Term label is required', 400);
+
+  const priceEtb = input.priceEtb !== undefined ? asInt(input.priceEtb, 'Price', 0) : term.priceEtb;
+  const periodDays =
+    input.periodDays !== undefined ? asInt(input.periodDays, 'Period days', 1) : term.periodDays;
+  const sortOrder = input.sortOrder !== undefined ? asInt(input.sortOrder, 'Sort order', 0) : term.sortOrder;
+  const isActive = input.isActive !== undefined ? asBool(input.isActive, term.isActive) : term.isActive;
+  const isDefault = input.isDefault !== undefined ? asBool(input.isDefault, term.isDefault) : term.isDefault;
+
+  return prisma.$transaction(async (tx) => {
+    if (isDefault && !term.isDefault) {
+      await tx.planTerm.updateMany({ where: { planId: term.planId }, data: { isDefault: false } });
+    }
+    return tx.planTerm.update({
+      where: { id: termId },
+      data: { label, priceEtb, periodDays, sortOrder, isActive, isDefault },
+    });
+  });
+}
+
+export async function deletePlanTerm(termId: string) {
+  const term = await prisma.planTerm.findUnique({ where: { id: termId } });
+  if (!term) throw new AppError('Term not found', 404);
+
+  const orders = await prisma.paymentOrder.count({ where: { planTermId: termId } });
+  if (orders > 0) {
+    throw new AppError('Cannot delete a term linked to payment orders — deactivate it instead.', 400);
+  }
+
+  await prisma.planTerm.delete({ where: { id: termId } });
+  return { ok: true };
+}
+
+export function planDisplayFromTerms(plan: { priceEtb: number; terms?: { priceEtb: number; label: string; periodDays: number; isDefault?: boolean }[] }) {
+  const terms = plan.terms ?? [];
+  const pick = terms.find((t) => t.isDefault) ?? terms[0];
+  if (pick) return formatTermPrice(pick);
+  return formatPlanPrice(plan.priceEtb);
+}
+
+export type PlanTermLike = {
+  id: string;
+  code: string;
+  priceEtb: number;
+  label: string;
+  periodDays: number;
+  isDefault?: boolean;
+};
+
+export function pickPlanTermForPeriod(
+  terms: PlanTermLike[] | undefined,
+  period: 'monthly' | 'yearly',
+): PlanTermLike | null {
+  if (!terms?.length) return null;
+  const yearly = period === 'yearly';
+  const byCode = terms.find((t) => t.code.toUpperCase() === (yearly ? 'YEARLY' : 'MONTHLY'));
+  if (byCode) return byCode;
+  const byDays = terms.find((t) => (yearly ? t.periodDays >= 360 : t.periodDays < 360 && t.periodDays >= 20));
+  if (byDays) return byDays;
+  return terms.find((t) => t.isDefault) ?? terms[0];
+}
+
+export type YearlySavingsBreakdown = { percent: number; etbSaved: number };
+
+/** Compare 12× monthly vs yearly term; ignores misconfigured terms (e.g. yearly price ≈ one month). */
+export function yearlySavingsBreakdown(
+  monthly: PlanTermLike | null,
+  yearly: PlanTermLike | null,
+): YearlySavingsBreakdown | null {
+  if (!monthly || !yearly || monthly.priceEtb <= 0) return null;
+  if (monthly.periodDays > 35 || yearly.periodDays < 360) return null;
+  if (yearly.priceEtb < monthly.priceEtb * 4) return null;
+
+  const fullYear = monthly.priceEtb * 12;
+  if (fullYear <= yearly.priceEtb) return null;
+
+  const etbSaved = fullYear - yearly.priceEtb;
+  const percent = Math.round((etbSaved / fullYear) * 100);
+  if (percent < 1 || etbSaved < 1) return null;
+
+  return { percent, etbSaved };
+}
+
+/** e.g. 17 when yearly is ~2 months cheaper than 12× monthly */
+export function yearlySavingsPercent(monthly: PlanTermLike | null, yearly: PlanTermLike | null): number | null {
+  return yearlySavingsBreakdown(monthly, yearly)?.percent ?? null;
+}
+
+export function formatYearlySavingsOffer(monthly: PlanTermLike | null, yearly: PlanTermLike | null): string | null {
+  const savings = yearlySavingsBreakdown(monthly, yearly);
+  if (!savings) return null;
+  return `Save ${savings.percent}% (${savings.etbSaved.toLocaleString()} ETB) with yearly billing`;
 }
 
 export async function getPlanByCode(code: string) {
@@ -274,6 +469,8 @@ export async function ensureCatalogDefaults(client = prisma) {
     });
   }
 
+  await ensurePlanTermsDefaults(client);
+
   const packCount = await client.creditPack.count();
   if (packCount === 0) {
     await client.creditPack.createMany({
@@ -289,6 +486,44 @@ export async function ensureCatalogDefaults(client = prisma) {
 
 export function planRankValue(sortOrder: number) {
   return sortOrder;
+}
+
+/** Create billing terms for paid plans; backfill from legacy priceEtb when missing. */
+export async function ensurePlanTermsDefaults(client: Prisma.TransactionClient | typeof prisma = prisma) {
+  const paidPlans = await client.plan.findMany({
+    where: { OR: [{ priceEtb: { gt: 0 } }, { code: { in: ['PRO', 'BUSINESS'] } }] },
+  });
+
+  for (const plan of paidPlans) {
+    const count = await client.planTerm.count({ where: { planId: plan.id } });
+    if (count > 0) continue;
+
+    const monthlyPrice = plan.priceEtb > 0 ? plan.priceEtb : plan.code === 'BUSINESS' ? 499 : 199;
+    await client.planTerm.createMany({
+      data: [
+        {
+          planId: plan.id,
+          code: 'MONTHLY',
+          label: 'Monthly',
+          priceEtb: monthlyPrice,
+          periodDays: 30,
+          sortOrder: 0,
+          isActive: true,
+          isDefault: true,
+        },
+        {
+          planId: plan.id,
+          code: 'YEARLY',
+          label: 'Yearly',
+          priceEtb: Math.round(monthlyPrice * 10),
+          periodDays: 365,
+          sortOrder: 10,
+          isActive: true,
+          isDefault: false,
+        },
+      ],
+    });
+  }
 }
 
 export type { Prisma };
