@@ -561,7 +561,7 @@ model CreditPack {
 model PlatformSettings {
   id                          String   @id @default("default")
   registrationEnabled         Boolean  @default(true)
-  registrationDisabledMessage String   @db.Text @default("New sign-ups are temporarily closed. Please contact support or try again later.")
+  registrationDisabledMessage String   @default("New sign-ups are temporarily closed. Please contact support or try again later.") @db.VarChar(2000)
   updatedAt                   DateTime @updatedAt
   createdAt                   DateTime @default(now())
 }
