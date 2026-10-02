@@ -172,9 +172,26 @@
                   <span class="badge badge-<%= t.isActive ? 'ok' : 'off' %>"><%= t.isActive ? 'Active' : 'Off' %></span>
                 </td>
                 <td>
-                  <form method="POST" action="/admin/settings/plan-terms/<%= t.id %>/delete" data-confirm="Delete term <%= t.label %>?">
-                    <button type="submit" class="btn btn-sm btn-ghost-danger">Delete</button>
-                  </form>
+                  <div class="table-actions">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline"
+                      data-open-modal="termFormModal"
+                      data-mode="edit"
+                      data-id="<%= t.id %>"
+                      data-plan-label="<%= t.plan.label %>"
+                      data-code="<%= t.code %>"
+                      data-label="<%= t.label %>"
+                      data-price-etb="<%= t.priceEtb %>"
+                      data-period-days="<%= t.periodDays %>"
+                      data-sort-order="<%= t.sortOrder %>"
+                      data-active="<%= t.isActive ? '1' : '0' %>"
+                      data-default="<%= t.isDefault ? '1' : '0' %>"
+                    >Edit</button>
+                    <form method="POST" action="/admin/settings/plan-terms/<%= t.id %>/delete" data-confirm="Delete term <%= t.label %>?">
+                      <button type="submit" class="btn btn-sm btn-ghost-danger">Delete</button>
+                    </form>
+                  </div>
                 </td>
               </tr>
             <% }); %>
@@ -304,6 +321,53 @@
       <div class="modal-actions">
         <button class="btn btn-danger" type="submit">Delete permanently</button>
         <button class="btn btn-outline" type="button" data-close-modal="planDeleteModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%# —— Billing term edit modal —— %>
+<div class="modal-bg" id="termFormModal">
+  <div class="modal-box modal-box-md">
+    <div class="modal-head">
+      <h3 id="termFormTitle">Edit billing term</h3>
+      <button type="button" class="modal-close" data-close-modal="termFormModal" aria-label="Close">&times;</button>
+    </div>
+    <form method="POST" action="/admin/settings/plan-terms/" id="termForm">
+      <div class="form-group">
+        <label>Plan</label>
+        <input class="input" id="termPlanLabel" readonly disabled>
+      </div>
+      <div class="form-group">
+        <label>Code</label>
+        <input class="input" id="termCode" readonly disabled>
+        <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">Code is fixed after create. Delete and re-add to rename.</p>
+      </div>
+      <div class="form-group">
+        <label>Label</label>
+        <input class="input" name="label" id="termLabel" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Price (ETB)</label>
+          <input class="input" type="number" name="priceEtb" id="termPriceEtb" min="0" required>
+        </div>
+        <div class="form-group">
+          <label>Access length (days)</label>
+          <input class="input" type="number" name="periodDays" id="termPeriodDays" min="1" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Sort order</label>
+        <input class="input" type="number" name="sortOrder" id="termSortOrder" value="0">
+      </div>
+      <div class="form-group catalog-flags">
+        <label class="check-row"><input type="checkbox" name="isActive" id="termIsActive" value="true" checked> Active</label>
+        <label class="check-row"><input type="checkbox" name="isDefault" id="termIsDefault" value="true"> Default checkout term for this plan</label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="submit" id="termFormSubmit">Save changes</button>
+        <button class="btn btn-outline" type="button" data-close-modal="termFormModal">Cancel</button>
       </div>
     </form>
   </div>

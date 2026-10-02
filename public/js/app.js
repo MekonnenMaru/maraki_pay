@@ -202,6 +202,24 @@
         form.action = '/admin/settings/plans/' + btn.getAttribute('data-id') + '/delete';
       }
 
+      if (modalId === 'termFormModal') {
+        const form = document.getElementById('termForm');
+        if (!form) return;
+        if (mode === 'edit') {
+          document.getElementById('termFormTitle').textContent = 'Edit billing term';
+          document.getElementById('termFormSubmit').textContent = 'Save changes';
+          form.action = '/admin/settings/plan-terms/' + btn.getAttribute('data-id');
+          document.getElementById('termPlanLabel').value = btn.getAttribute('data-plan-label') || '';
+          document.getElementById('termCode').value = btn.getAttribute('data-code') || '';
+          document.getElementById('termLabel').value = btn.getAttribute('data-label') || '';
+          document.getElementById('termPriceEtb').value = btn.getAttribute('data-price-etb') || '0';
+          document.getElementById('termPeriodDays').value = btn.getAttribute('data-period-days') || '30';
+          document.getElementById('termSortOrder').value = btn.getAttribute('data-sort-order') || '0';
+          document.getElementById('termIsActive').checked = btn.getAttribute('data-active') === '1';
+          document.getElementById('termIsDefault').checked = btn.getAttribute('data-default') === '1';
+        }
+      }
+
       if (modalId === 'packFormModal') {
         const form = document.getElementById('packForm');
         if (!form) return;
