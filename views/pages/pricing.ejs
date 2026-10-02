@@ -29,7 +29,10 @@
         <% plans.forEach(function (p) {
           const monthlyTerm = pickPlanTermForPeriod(p.terms, 'monthly');
           const yearlyTerm = pickPlanTermForPeriod(p.terms, 'yearly');
-          const savings = yearlySavingsPercent(monthlyTerm, yearlyTerm);
+          const savingsBreakdownCard =
+            typeof yearlySavingsBreakdown === 'function'
+              ? yearlySavingsBreakdown(monthlyTerm, yearlyTerm)
+              : null;
           const featured = p.code === 'PRO';
           const checkoutBase = '/checkout/plan/' + encodeURIComponent(p.code);
         %>
@@ -42,7 +45,8 @@
             data-yearly-term="<%= yearlyTerm ? yearlyTerm.id : '' %>"
             data-monthly-price="<%= monthlyTerm ? formatTermPrice(monthlyTerm) : (p.isDefault ? '0 ETB' : planDisplayFromTerms(p)) %>"
             data-yearly-price="<%= yearlyTerm ? formatTermPrice(yearlyTerm) : '' %>"
-            data-yearly-savings="<%= savings != null ? savings : '' %>"
+            data-savings-pct="<%= savingsBreakdownCard ? savingsBreakdownCard.percent : '' %>"
+            data-savings-etb="<%= savingsBreakdownCard ? savingsBreakdownCard.etbSaved : '' %>"
             data-checkout-base="<%= checkoutBase %>"
           >
             <% if (featured) { %><span class="pricing-badge">Popular</span><% } %>

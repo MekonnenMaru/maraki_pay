@@ -208,24 +208,27 @@ export function pickPlanTermForPeriod(
   period: 'monthly' | 'yearly',
 ): PlanTermLike | null {
   if (!terms?.length) return null;
-  const yearly = period === 'yearly';
-  const byCode = terms.find((t) => t.code.toUpperCase() === (yearly ? 'YEARLY' : 'MONTHLY'));
+  const wantYearly = period === 'yearly';
+  const byCode = terms.find((t) => t.code.toUpperCase() === (wantYearly ? 'YEARLY' : 'MONTHLY'));
   if (byCode) return byCode;
-  const byDays = terms.find((t) => (yearly ? t.periodDays >= 360 : t.periodDays < 360 && t.periodDays >= 20));
-  if (byDays) return byDays;
-  return terms.find((t) => t.isDefault) ?? terms[0];
+  const byDays = terms.find((t) =>
+    wantYearly ? t.periodDays >= 360 : t.periodDays >= 20 && t.periodDays <= 35,
+  );
+  return byDays ?? null;
 }
 
 export type YearlySavingsBreakdown = { percent: number; etbSaved: number };
 
-/** Compare 12× monthly vs yearly term; ignores misconfigured terms (e.g. yearly price ≈ one month). */
+/** Compare 12× monthly vs yearly term price. */
 export function yearlySavingsBreakdown(
   monthly: PlanTermLike | null,
   yearly: PlanTermLike | null,
 ): YearlySavingsBreakdown | null {
-  if (!monthly || !yearly || monthly.priceEtb <= 0) return null;
+  if (!monthly || !yearly || monthly.priceEtb <= 0 || yearly.priceEtb <= 0) return null;
+  if (monthly.id === yearly.id) return null;
   if (monthly.periodDays > 35 || yearly.periodDays < 360) return null;
-  if (yearly.priceEtb < monthly.priceEtb * 4) return null;
+  // Same ETB on both terms usually means yearly price was entered as a monthly amount
+  if (yearly.priceEtb === monthly.priceEtb) return null;
 
   const fullYear = monthly.priceEtb * 12;
   if (fullYear <= yearly.priceEtb) return null;

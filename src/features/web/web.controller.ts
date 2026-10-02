@@ -44,6 +44,7 @@ import {
   pickPlanTermForPeriod,
   yearlySavingsPercent,
   formatYearlySavingsOffer,
+  yearlySavingsBreakdown,
   getDefaultPlan,
   listPlanTerms,
 } from '../catalog/catalog.service';
@@ -321,6 +322,7 @@ export async function subscriptionPage(req: Request, res: Response) {
     pickPlanTermForPeriod,
     yearlySavingsPercent,
     formatYearlySavingsOffer,
+    yearlySavingsBreakdown,
     subscription,
     defaultPlanCode: defaultPlan.code,
     tab,
@@ -755,6 +757,7 @@ export async function pricingPage(req: Request, res: Response) {
     pickPlanTermForPeriod,
     yearlySavingsPercent,
     formatYearlySavingsOffer,
+    yearlySavingsBreakdown,
     activePublicNav: 'pricing',
   });
 }

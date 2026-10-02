@@ -732,9 +732,20 @@
 
         if (offerEl) {
           const monthlyMsg = offerEl.getAttribute('data-offer-monthly') || '';
-          const yearlyMsg = offerEl.getAttribute('data-offer-yearly') || '';
-          offerEl.textContent = period === 'yearly' && yearlyMsg ? yearlyMsg : monthlyMsg;
-          offerEl.classList.toggle('plan-offer-savings', period === 'yearly' && Boolean(yearlyMsg));
+          let yearlyMsg = offerEl.getAttribute('data-offer-yearly') || '';
+          const pct = offerEl.getAttribute('data-savings-pct');
+          const etb = offerEl.getAttribute('data-savings-etb');
+          if (pct && etb) {
+            yearlyMsg =
+              'Save ' +
+              pct +
+              '% (' +
+              Number(etb).toLocaleString() +
+              ' ETB) with yearly billing';
+          }
+          const showYearly = period === 'yearly' && yearlyMsg;
+          offerEl.textContent = showYearly ? yearlyMsg : monthlyMsg;
+          offerEl.classList.toggle('plan-offer-savings', Boolean(showYearly && pct && etb));
         }
 
         if (cta && cta.getAttribute('href') && cta.getAttribute('href').indexOf('/checkout/plan/') === 0) {

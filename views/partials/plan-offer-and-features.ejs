@@ -1,14 +1,29 @@
 <%
   const monthlyTerm = typeof pickPlanTermForPeriod === 'function' ? pickPlanTermForPeriod(p.terms, 'monthly') : null;
   const yearlyTerm = typeof pickPlanTermForPeriod === 'function' ? pickPlanTermForPeriod(p.terms, 'yearly') : null;
-  const offerYearlyText =
-    typeof formatYearlySavingsOffer === 'function'
-      ? formatYearlySavingsOffer(monthlyTerm, yearlyTerm)
+  const savingsBreakdown =
+    typeof yearlySavingsBreakdown === 'function'
+      ? yearlySavingsBreakdown(monthlyTerm, yearlyTerm)
       : null;
+  const offerYearlyText = savingsBreakdown
+    ? 'Save ' + savingsBreakdown.percent + '% (' + savingsBreakdown.etbSaved.toLocaleString() + ' ETB) with yearly billing'
+    : (typeof formatYearlySavingsOffer === 'function'
+      ? formatYearlySavingsOffer(monthlyTerm, yearlyTerm)
+      : null);
   const offerMonthly = p.isDefault
     ? 'Free tier — no subscription required'
     : 'Flexible monthly billing · renew anytime';
-  const offerYearly = offerYearlyText || (yearlyTerm ? 'Yearly billing available at checkout' : '');
+  let offerYearly = offerYearlyText || '';
+  if (!offerYearly && yearlyTerm && monthlyTerm) {
+    if (yearlyTerm.priceEtb === monthlyTerm.priceEtb) {
+      offerYearly =
+        'Yearly price matches monthly — set a higher yearly amount in Admin → Billing terms to show savings.';
+    } else if (yearlyTerm.priceEtb * 12 <= monthlyTerm.priceEtb * 12) {
+      offerYearly = 'Yearly billing available at checkout';
+    }
+  } else if (!offerYearly && yearlyTerm) {
+    offerYearly = 'Yearly billing available at checkout';
+  }
   const pricingToggle = typeof dataPricingOffer !== 'undefined' && dataPricingOffer;
 %>
 <% if (p.isDefault) { %>
@@ -19,12 +34,14 @@
     data-pricing-offer
     data-offer-monthly="<%= offerMonthly %>"
     data-offer-yearly="<%= offerYearly %>"
+    data-savings-pct="<%= savingsBreakdown ? savingsBreakdown.percent : '' %>"
+    data-savings-etb="<%= savingsBreakdown ? savingsBreakdown.etbSaved : '' %>"
   ><%= offerMonthly %></p>
 <% } else if (!p.isDefault) { %>
   <p class="plan-offer plan-offer-text"><%= offerMonthly %></p>
   <% if (offerYearlyText) { %>
     <p class="plan-offer plan-offer-text plan-offer-savings"><%= offerYearlyText %></p>
-  <% } else if (yearlyTerm) { %>
+  <% } else if (offerYearly) { %>
     <p class="plan-offer plan-offer-text plan-offer-savings"><%= offerYearly %></p>
   <% } %>
 <% } %>
