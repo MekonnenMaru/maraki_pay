@@ -6,6 +6,11 @@ export interface VerificationInput {
   receiver?: string;
   sender?: string;
   transactionDate?: string;
+  /** Last 8 digits of CBE account, or last 5 for Bank of Abyssinia */
+  accountSuffix?: string;
+  suffix?: string;
+  /** Payer phone for CBE Birr (251…) */
+  phoneNumber?: string;
 }
 
 export interface ProviderResult {

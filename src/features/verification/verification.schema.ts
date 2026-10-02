@@ -8,6 +8,9 @@ export const verifySchema = z.object({
   sender: z.string().max(120).optional(),
   transactionDate: z.string().datetime().optional(),
   merchantAccount: z.string().max(120).optional(),
+  accountSuffix: z.string().max(20).optional(),
+  suffix: z.string().max(20).optional(),
+  phoneNumber: z.string().max(20).optional(),
 });
 
 export const batchVerifySchema = z.object({

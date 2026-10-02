@@ -61,31 +61,24 @@ function formatVerifiedAt(date: Date): string {
 
 type VerificationRecord = Parameters<typeof formatVerification>[0] & { createdAt?: Date };
 
-export function formatCachedVerification(
-  record: VerificationRecord,
+function buildRecheckWarning(
+  existing: VerificationRecord,
   opts: { sameUser: boolean },
-) {
-  const base = formatVerification(record);
-  const firstVerifiedAt = record.createdAt?.toISOString() ?? null;
-  const when = record.createdAt ? formatVerifiedAt(record.createdAt) : 'an earlier time';
+): { warning: string; firstVerifiedAt: string | null; verifiedByAnotherAccount?: boolean } {
+  const firstVerifiedAt = existing.createdAt?.toISOString() ?? null;
+  const when = existing.createdAt ? formatVerifiedAt(existing.createdAt) : 'an earlier time';
 
   if (opts.sameUser) {
     return {
-      ...base,
-      previouslyVerified: true,
       firstVerifiedAt,
-      warning: `This transaction was already verified on ${when}. Returning cached result without charging another credit.`,
+      warning: `This reference was checked before on ${when}. Running a fresh live check; no extra credit charged.`,
     };
   }
 
   return {
-    ...base,
-    verified: false,
-    success: false,
-    previouslyVerified: true,
-    verifiedByAnotherAccount: true,
     firstVerifiedAt,
-    warning: `This transaction was already verified by another account on ${when}.`,
+    verifiedByAnotherAccount: true,
+    warning: `This reference was first logged by another account on ${when}. Showing the latest live check result.`,
   };
 }
 
@@ -205,39 +198,10 @@ export async function verifyTransaction(
     include: { provider: true },
   });
 
-  if (existing && existing.userId !== userId) {
-    await recordApiUsage({
-      userId,
-      apiKeyId: context.apiKeyId,
-      requestId: existing.requestId,
-      endpoint: context.endpoint ?? '/api/v1/verify',
-      method: context.method ?? 'POST',
-      providerId: provider.id,
-      statusCode: 200,
-      responseTimeMs: Date.now() - startedAt,
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
-    return formatCachedVerification(existing, { sameUser: false });
-  }
+  const isRecheck = Boolean(existing);
+  const recheckSameUser = existing?.userId === userId;
 
-  if (existing) {
-    await recordApiUsage({
-      userId,
-      apiKeyId: context.apiKeyId,
-      requestId: existing.requestId,
-      endpoint: context.endpoint ?? '/api/v1/verify',
-      method: context.method ?? 'POST',
-      providerId: provider.id,
-      statusCode: 200,
-      responseTimeMs: Date.now() - startedAt,
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
-    return formatCachedVerification(existing, { sameUser: true });
-  }
-
-  if (!context.billing) {
+  if (!context.billing && !isRecheck) {
     await assertQuota(userId);
   }
 
@@ -252,6 +216,9 @@ export async function verifyTransaction(
       receiver: input.receiver,
       sender: input.sender,
       transactionDate: input.transactionDate,
+      accountSuffix: input.accountSuffix ?? input.suffix,
+      suffix: input.suffix ?? input.accountSuffix,
+      phoneNumber: input.phoneNumber,
     });
   } catch (err) {
     adapterError = err instanceof Error ? err.message : 'Provider request failed';
@@ -274,48 +241,60 @@ export async function verifyTransaction(
       ? VerificationAttemptStatus.NOT_FOUND
       : VerificationAttemptStatus.FAILED;
 
+  const verificationData = {
+    status,
+    amount: result.amount ?? null,
+    currency: result.currency || 'ETB',
+    sender: result.sender ?? null,
+    receiver: result.receiver ?? null,
+    transactionDate: result.transactionDate ?? null,
+    merchantAccount: input.merchantAccount ?? null,
+    riskScore: risk.score,
+    riskFlags: risk.flags,
+    rawResponse: (result.raw ?? {}) as Prisma.InputJsonValue,
+    errorCode: verified ? null : adapterError ? 'PROVIDER_ERROR' : status,
+    errorMessage: verified
+      ? null
+      : adapterError || (status === VerificationStatus.NOT_FOUND ? 'Payment not found' : 'Verification failed'),
+    responseTimeMs,
+    apiKeyId: context.apiKeyId ?? null,
+  };
+
   const record = await prisma.$transaction(async (tx) => {
-    const created = await tx.verification.create({
-      data: {
-        userId,
-        apiKeyId: context.apiKeyId ?? null,
-        providerId: provider.id,
-        reference,
-        status,
-        amount: result.amount ?? null,
-        currency: result.currency || 'ETB',
-        sender: result.sender ?? null,
-        receiver: result.receiver ?? null,
-        transactionDate: result.transactionDate ?? null,
-        merchantAccount: input.merchantAccount ?? null,
-        riskScore: risk.score,
-        riskFlags: risk.flags,
-        rawResponse: (result.raw ?? {}) as Prisma.InputJsonValue,
-        errorCode: verified ? null : (adapterError ? 'PROVIDER_ERROR' : status),
-        errorMessage: verified ? null : (adapterError || (status === VerificationStatus.NOT_FOUND ? 'Payment not found' : 'Verification failed')),
-        responseTimeMs,
-      },
-      include: { provider: true },
-    });
+    const saved = existing
+      ? await tx.verification.update({
+          where: { id: existing.id },
+          data: verificationData,
+          include: { provider: true },
+        })
+      : await tx.verification.create({
+          data: {
+            userId,
+            providerId: provider.id,
+            reference,
+            ...verificationData,
+          },
+          include: { provider: true },
+        });
 
     await tx.verificationAttempt.create({
       data: {
-        verificationId: created.id,
+        verificationId: saved.id,
         providerId: provider.id,
         status: attemptStatus,
         startedAt: attemptStarted,
         completedAt: new Date(),
         responseTimeMs,
-        errorCode: created.errorCode,
-        errorMessage: created.errorMessage,
+        errorCode: saved.errorCode,
+        errorMessage: saved.errorMessage,
         rawResponse: (result.raw ?? {}) as Prisma.InputJsonValue,
       },
     });
 
-    return created;
+    return saved;
   });
 
-  if (!context.billing) {
+  if (!context.billing && !isRecheck) {
     await applyCreditChange({
       userId,
       amount: -1,
@@ -338,7 +317,19 @@ export async function verifyTransaction(
     userAgent: context.userAgent,
   });
 
-  return formatVerification(record);
+  const formatted = formatVerification(record) as VerifyResult;
+
+  if (existing) {
+    const meta = buildRecheckWarning(existing, { sameUser: recheckSameUser });
+    formatted.previouslyVerified = true;
+    formatted.firstVerifiedAt = meta.firstVerifiedAt;
+    formatted.warning = meta.warning;
+    if (meta.verifiedByAnotherAccount) {
+      formatted.verifiedByAnotherAccount = true;
+    }
+  }
+
+  return formatted;
 }
 
 export async function batchVerify(userId: string, items: VerifyInput[], context: VerifyContext = {}) {

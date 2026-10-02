@@ -1,0 +1,10 @@
+{
+  "id": "FT25211G11JQ",
+  "debitAccountHolder": "JOHN DOE",
+  "debitAccountNo": "1000****2233",
+  "creditAccountHolder": "MERCHANT PLC",
+  "creditAccountNo": "1000****5566",
+  "amountCredited": "1250.75",
+  "dateTimes": ["2025-09-09T10:20:00+03:00"],
+  "paymentDetails": ["Payment for services"]
+}

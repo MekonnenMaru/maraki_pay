@@ -101,30 +101,33 @@ export async function verifyForBingo(
       {
         provider: providerKey,
         reference: input.reference,
+        accountSuffix: input.accountSuffix ?? input.suffix,
+        suffix: input.suffix ?? input.accountSuffix,
+        phoneNumber: input.phoneNumber,
         receiver: input.phoneNumber || undefined,
       },
       { ...context, endpoint: context.endpoint ?? '/verify' },
     );
 
     if (!result.verified) {
-      if (result.previouslyVerified && result.warning) {
-        return {
-          status: 200,
-          body: {
-            success: false,
-            verified: false,
-            previouslyVerified: true,
-            verifiedByAnotherAccount: Boolean(result.verifiedByAnotherAccount),
-            firstVerifiedAt: result.firstVerifiedAt ?? null,
-            warning: result.warning,
-            reference: result.reference,
-            provider: providerKey,
-          },
-        };
-      }
       return {
         status: 404,
-        body: toBingoErrorResponse('Payment could not be verified. Please check your reference and try again.'),
+        body: {
+          ...toBingoErrorResponse(
+            'Payment could not be verified. Please check your reference and try again.',
+          ),
+          verified: false,
+          reference: result.reference,
+          provider: providerKey,
+          ...(result.previouslyVerified && result.warning
+            ? {
+                previouslyVerified: true,
+                firstVerifiedAt: result.firstVerifiedAt ?? null,
+                warning: result.warning,
+                verifiedByAnotherAccount: Boolean(result.verifiedByAnotherAccount),
+              }
+            : {}),
+        },
       };
     }
 

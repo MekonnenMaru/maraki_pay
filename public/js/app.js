@@ -499,7 +499,7 @@
       html += '<div class="alert alert-warn">' + escapeHtml(result.warning) + '</div>';
     }
 
-    if (result.verified) {
+    if (result.verified || result.success) {
       html += '<div class="alert alert-ok">Verified</div>' +
         '<dl class="meta-list">' +
           '<div><dt>Provider</dt><dd>' + escapeHtml(result.providerName || result.provider || '—') + '</dd></div>' +

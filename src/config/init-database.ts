@@ -12,6 +12,12 @@ function assertSafeDatabaseName(name: string): string {
 }
 
 export async function ensureDatabaseExists(): Promise<void> {
+  if (env.NODE_ENV === 'production') {
+    // Managed MySQL (Plesk, remote host): database already exists; CREATE DATABASE often denied.
+    logger.info('Skipping CREATE DATABASE in production');
+    return;
+  }
+
   const databaseName = assertSafeDatabaseName(env.MYSQL_NAME);
 
   const connection = await mysql.createConnection({
@@ -32,15 +38,33 @@ export async function ensureDatabaseExists(): Promise<void> {
 }
 
 export function syncDatabaseSchema(): void {
+  const runPush =
+    env.NODE_ENV !== 'production' || process.env.RUN_DB_PUSH === 'true' || process.env.RUN_DB_PUSH === '1';
+
+  if (!runPush) {
+    logger.info(
+      'Skipping prisma db push on startup in production (run `npx prisma db push` once, or set RUN_DB_PUSH=true)',
+    );
+    return;
+  }
+
   const projectRoot = path.resolve(__dirname, '../..');
 
-  execSync('npx prisma db push --skip-generate', {
-    cwd: projectRoot,
-    stdio: 'inherit',
-    env: process.env,
-  });
-
-  logger.info('Database schema synced');
+  try {
+    execSync('npx prisma db push --skip-generate', {
+      cwd: projectRoot,
+      stdio: 'inherit',
+      env: process.env,
+    });
+    logger.info('Database schema synced');
+  } catch (error) {
+    logger.error({ error }, 'prisma db push failed');
+    if (env.NODE_ENV === 'production') {
+      logger.warn('Continuing without schema sync — fix DB or run db push manually');
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function initDatabase(options: { seed?: boolean } = {}): Promise<void> {
