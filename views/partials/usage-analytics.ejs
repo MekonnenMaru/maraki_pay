@@ -1,5 +1,5 @@
 <%
-  const basePath = typeof usageBasePath !== 'undefined' ? usageBasePath : '/usage';
+  const basePath = typeof usageBasePath !== 'undefined' ? usageBasePath : '/app/usage';
   const isAdminUsage = !!showAdminUsage;
   const hasAny = !!(filters.from || filters.to);
   const usageTab = typeof filters.tab === 'string' ? filters.tab : 'requests';

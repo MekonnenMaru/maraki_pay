@@ -64,7 +64,8 @@ router.get('/verifications', requireWebAuth, verificationsPage);
 router.get('/verifications/:id/modal', requireWebAuth, verificationDetailModal);
 router.get('/verifications/:id', requireWebAuth, verificationDetailPage);
 router.post('/verifications/:id/delete', requireWebAuth, deleteVerificationAction);
-router.get('/usage', requireWebAuth, usagePage);
+/** Avoid `/usage` — blocked on some Apache/Plesk hosts (AH01630 → /var/www/usage). */
+router.get('/app/usage', requireWebAuth, usagePage);
 router.get('/credits', requireWebAuth, creditsRedirect);
 router.post('/credits/purchase', requireWebAuth, purchaseCreditsAction);
 router.get('/subscription', requireWebAuth, subscriptionPage);
