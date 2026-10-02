@@ -10,7 +10,9 @@
     "db:init": "tsx src/scripts/init-db.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:push": "tsx src/scripts/init-db.ts",
+    "db:push": "prisma db push --skip-generate",
+    "db:setup": "npm run db:generate && npm run db:push",
+    "plesk:deploy": "npm run build && npm run db:setup",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "test": "vitest run",
@@ -35,7 +37,8 @@
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1",
     "uuid": "^11.1.0",
-    "zod": "^3.24.2"
+    "zod": "^3.24.2",
+    "prisma": "^6.5.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -49,7 +52,6 @@
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.8",
     "@types/uuid": "^10.0.0",
-    "prisma": "^6.5.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "vitest": "^3.0.9"

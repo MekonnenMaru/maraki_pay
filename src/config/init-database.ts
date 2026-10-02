@@ -43,7 +43,7 @@ export function syncDatabaseSchema(): void {
 
   if (!runPush) {
     logger.info(
-      'Skipping prisma db push on startup in production (run `npx prisma db push` once, or set RUN_DB_PUSH=true)',
+      'Skipping prisma db push on startup in production (run `npm run db:push` once, or set RUN_DB_PUSH=true)',
     );
     return;
   }
@@ -51,7 +51,11 @@ export function syncDatabaseSchema(): void {
   const projectRoot = path.resolve(__dirname, '../..');
 
   try {
-    execSync('npx prisma db push --skip-generate', {
+    const prismaCli =
+      process.platform === 'win32'
+        ? path.join(projectRoot, 'node_modules', '.bin', 'prisma.cmd')
+        : path.join(projectRoot, 'node_modules', '.bin', 'prisma');
+    execSync(`"${prismaCli}" db push --skip-generate`, {
       cwd: projectRoot,
       stdio: 'inherit',
       env: process.env,
