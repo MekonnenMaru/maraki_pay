@@ -6,6 +6,7 @@ import { initDatabase } from './config/init-database';
 import { connectDatabase } from './config/database';
 import { ensureCatalogDefaults } from './features/catalog/catalog.service';
 import { ensureSiteDefaults } from './features/cms/cms.service';
+import { ensurePlatformSettings } from './features/platform/platform.service';
 import { ensurePaymentMethodDefaults } from './features/payments/payment.service';
 import { logger } from './shared/utils/logger';
 
@@ -14,6 +15,7 @@ async function main() {
   await connectDatabase();
   await ensureCatalogDefaults();
   await ensureSiteDefaults();
+  await ensurePlatformSettings();
   await ensurePaymentMethodDefaults();
 
   app.listen(env.PORT, () => {

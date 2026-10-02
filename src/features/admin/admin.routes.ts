@@ -34,6 +34,7 @@ import {
   createPackAction,
   updatePackAction,
   deletePackAction,
+  updateRegistrationSettingsAction,
   globalPage,
   updateGlobalPageAction,
   uploadGlobalMediaAction,
@@ -91,6 +92,7 @@ router.post('/settings/plans/:id/delete', deletePlanAction);
 router.post('/settings/packs', createPackAction);
 router.post('/settings/packs/:id', updatePackAction);
 router.post('/settings/packs/:id/delete', deletePackAction);
+router.post('/settings/registration', updateRegistrationSettingsAction);
 
 router.get('/global-page', globalPage);
 router.post('/global-page', updateGlobalPageAction);

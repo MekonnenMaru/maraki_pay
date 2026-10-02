@@ -9,7 +9,7 @@
           <label for="verifyProvider">Provider</label>
           <select name="provider" id="verifyProvider" class="input" required>
             <% providers.forEach(function (p) { %>
-              <option value="<%= p.code %>"><%= p.name %></option>
+              <option value="<%= p.code %>"<%= String(p.code).toUpperCase() === 'TELEBIRR' ? ' selected' : '' %>><%= p.name %></option>
             <% }); %>
           </select>
         </div>

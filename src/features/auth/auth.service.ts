@@ -5,6 +5,7 @@ import { prisma } from '../../config/database';
 import { env } from '../../config/env';
 import { UnauthorizedError } from '../../shared/utils/errors';
 import { getDefaultPlan } from '../catalog/catalog.service';
+import { assertRegistrationOpen } from '../platform/platform.service';
 import { LoginInput, RegisterInput } from './auth.schema';
 
 export interface AuthTokenPayload {
@@ -23,6 +24,8 @@ function signToken(user: User): string {
 }
 
 export async function registerUser(input: RegisterInput) {
+  await assertRegistrationOpen();
+
   const existing = await prisma.user.findUnique({ where: { email: input.email } });
   if (existing) {
     throw new UnauthorizedError('Email already registered');

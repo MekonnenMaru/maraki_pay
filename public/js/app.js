@@ -458,11 +458,86 @@
     const open = verifyMoreOptions.classList.toggle('open');
     verifyMoreToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     verifyMoreToggle.textContent = open ? 'Hide options' : 'More options';
+    if (typeof saveVerifyFormDraft === 'function') saveVerifyFormDraft();
   });
 
   const verifyForm = document.getElementById('verifyForm');
   const verifyResultPanel = document.getElementById('verifyResultPanel');
   const verifySubmitBtn = document.getElementById('verifySubmitBtn');
+  const verifyProvider = document.getElementById('verifyProvider');
+  const verifyReference = document.getElementById('verifyReference');
+  const verifyAmount = document.getElementById('verifyAmount');
+  const verifySender = document.getElementById('verifySender');
+  const verifyReceiver = document.getElementById('verifyReceiver');
+  const VERIFY_FORM_STORAGE_KEY = 'marakiPay.verifyForm.v1';
+  const VERIFY_DEFAULT_PROVIDER = 'TELEBIRR';
+
+  function readVerifyFormDraft() {
+    try {
+      const raw = localStorage.getItem(VERIFY_FORM_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function saveVerifyFormDraft() {
+    if (!verifyForm) return;
+    const draft = {
+      provider: verifyProvider ? verifyProvider.value : '',
+      reference: verifyReference ? verifyReference.value : '',
+      amount: verifyAmount ? verifyAmount.value : '',
+      sender: verifySender ? verifySender.value : '',
+      receiver: verifyReceiver ? verifyReceiver.value : '',
+      moreOpen: Boolean(verifyMoreOptions && verifyMoreOptions.classList.contains('open')),
+    };
+    try {
+      localStorage.setItem(VERIFY_FORM_STORAGE_KEY, JSON.stringify(draft));
+    } catch (_err) {
+      /* ignore quota / private mode */
+    }
+  }
+
+  function selectVerifyProvider(code) {
+    if (!verifyProvider) return;
+    const wanted = String(code || VERIFY_DEFAULT_PROVIDER).toUpperCase();
+    for (let i = 0; i < verifyProvider.options.length; i++) {
+      if (String(verifyProvider.options[i].value).toUpperCase() === wanted) {
+        verifyProvider.selectedIndex = i;
+        return;
+      }
+    }
+    for (let j = 0; j < verifyProvider.options.length; j++) {
+      if (String(verifyProvider.options[j].value).toUpperCase() === VERIFY_DEFAULT_PROVIDER) {
+        verifyProvider.selectedIndex = j;
+        return;
+      }
+    }
+  }
+
+  function restoreVerifyFormDraft() {
+    if (!verifyForm) return;
+    const draft = readVerifyFormDraft();
+    selectVerifyProvider(draft && draft.provider ? draft.provider : VERIFY_DEFAULT_PROVIDER);
+    if (draft) {
+      if (verifyReference && draft.reference) verifyReference.value = draft.reference;
+      if (verifyAmount && draft.amount) verifyAmount.value = draft.amount;
+      if (verifySender && draft.sender) verifySender.value = draft.sender;
+      if (verifyReceiver && draft.receiver) verifyReceiver.value = draft.receiver;
+      if (draft.moreOpen && verifyMoreOptions && verifyMoreToggle) {
+        verifyMoreOptions.classList.add('open');
+        verifyMoreToggle.setAttribute('aria-expanded', 'true');
+        verifyMoreToggle.textContent = 'Hide options';
+      }
+    }
+  }
+
+  restoreVerifyFormDraft();
+
+  if (verifyForm) {
+    verifyForm.addEventListener('input', saveVerifyFormDraft);
+    verifyForm.addEventListener('change', saveVerifyFormDraft);
+  }
 
   function escapeHtml(value) {
     return String(value ?? '')
@@ -547,6 +622,8 @@
     const receiver = String(formData.get('receiver') || '').trim();
     if (sender) payload.sender = sender;
     if (receiver) payload.receiver = receiver;
+
+    saveVerifyFormDraft();
 
     fetch('/app/verify', {
       method: 'POST',

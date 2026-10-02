@@ -441,11 +441,13 @@ export async function webhookDetailPage(req: Request, res: Response) {
 }
 
 export async function settingsPage(req: Request, res: Response) {
-  const [profile, plans, packs, defaultPlan] = await Promise.all([
+  const { getPlatformSettings } = await import('../platform/platform.service');
+  const [profile, plans, packs, defaultPlan, platform] = await Promise.all([
     getSubscriberProfile(req.user!.id),
     listPlans(),
     listCreditPacks(),
     getDefaultPlan(),
+    getPlatformSettings(),
   ]);
   res.render('pages/admin/settings', {
     ...adminLocals(req, {
@@ -466,6 +468,14 @@ export async function settingsPage(req: Request, res: Response) {
       jwtExpiresIn: env.JWT_EXPIRES_IN,
       rateLimitMax: env.RATE_LIMIT_MAX,
     },
+    platform,
+  });
+}
+
+export function updateRegistrationSettingsAction(req: Request, res: Response) {
+  return adminAction(req, res, '/admin/settings', async () => {
+    const { updatePlatformRegistration } = await import('../platform/platform.service');
+    await updatePlatformRegistration(req.body);
   });
 }
 

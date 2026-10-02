@@ -2,25 +2,32 @@
 
 <div class="auth-card">
   <h2>Create your account</h2>
-  <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
-  <form method="POST" action="/register">
-    <div class="form-group">
-      <label>Full name</label>
-      <input type="text" name="name" class="input" required autocomplete="name">
-    </div>
-    <div class="form-group">
-      <label>Email</label>
-      <input type="email" name="email" class="input" required autocomplete="email">
-    </div>
-    <div class="form-group">
-      <label>Password</label>
-      <input type="password" name="password" class="input" minlength="8" required autocomplete="new-password">
-    </div>
-    <button type="submit" class="btn" style="width:100%">Create account</button>
-  </form>
-  <p style="margin-top:1.25rem;color:var(--muted);font-size:0.875rem;text-align:center">
-    Already registered? <a href="/login">Sign in</a>
-  </p>
+  <% if (typeof registrationEnabled !== 'undefined' && !registrationEnabled) { %>
+    <div class="alert alert-warn"><%= registrationMessage || 'New sign-ups are temporarily closed.' %></div>
+    <p style="margin-top:1.25rem;color:var(--muted);font-size:0.875rem;text-align:center">
+      Already registered? <a href="/login">Sign in</a>
+    </p>
+  <% } else { %>
+    <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
+    <form method="POST" action="/register">
+      <div class="form-group">
+        <label>Full name</label>
+        <input type="text" name="name" class="input" required autocomplete="name">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" name="email" class="input" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" name="password" class="input" minlength="8" required autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn" style="width:100%">Create account</button>
+    </form>
+    <p style="margin-top:1.25rem;color:var(--muted);font-size:0.875rem;text-align:center">
+      Already registered? <a href="/login">Sign in</a>
+    </p>
+  <% } %>
 </div>
 
 <%- include('../partials/footer') %>

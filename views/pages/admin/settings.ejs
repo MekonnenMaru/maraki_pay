@@ -30,6 +30,26 @@
   const activeTab = typeof tab === 'string' && tab ? tab : 'plans';
 %>
 
+<div class="panel" style="margin-bottom:1.25rem">
+  <div class="panel-head"><h2>Public sign-up</h2></div>
+  <div class="panel-body">
+    <form method="POST" action="/admin/settings/registration">
+      <div class="form-group">
+        <label class="check-row">
+          <input type="checkbox" name="registrationEnabled" value="true" <%= platform.registrationEnabled ? 'checked' : '' %>>
+          Allow new account registration
+        </label>
+        <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">When off, the register page and API sign-up are blocked. Existing users can still sign in.</p>
+      </div>
+      <div class="form-group">
+        <label for="registrationDisabledMessage">Message when registration is closed</label>
+        <textarea class="input" id="registrationDisabledMessage" name="registrationDisabledMessage" rows="3" required><%= platform.registrationDisabledMessage %></textarea>
+      </div>
+      <button type="submit" class="btn btn-sm">Save sign-up settings</button>
+    </form>
+  </div>
+</div>
+
 <div class="tabs">
   <button type="button" class="tab-btn <%= activeTab === 'plans' ? 'active' : '' %>" data-tab="plans">Subscription plans</button>
   <button type="button" class="tab-btn <%= activeTab === 'packs' ? 'active' : '' %>" data-tab="packs">Credit packs</button>

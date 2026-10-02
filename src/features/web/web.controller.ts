@@ -105,8 +105,16 @@ export function loginPage(_req: Request, res: Response) {
   res.render('pages/login', { title: 'Login', error: null, user: null });
 }
 
-export function registerPage(_req: Request, res: Response) {
-  res.render('pages/register', { title: 'Register', error: null, user: null });
+export async function registerPage(_req: Request, res: Response) {
+  const { getPlatformSettings } = await import('../platform/platform.service');
+  const platform = await getPlatformSettings();
+  res.render('pages/register', {
+    title: 'Register',
+    error: null,
+    user: null,
+    registrationEnabled: platform.registrationEnabled,
+    registrationMessage: platform.registrationDisabledMessage,
+  });
 }
 
 export async function loginAction(req: Request, res: Response) {
@@ -126,7 +134,15 @@ export async function registerAction(req: Request, res: Response) {
     res.redirect('/dashboard');
   } catch (err) {
     const message = err instanceof AppError ? err.message : 'Registration failed';
-    res.render('pages/register', { title: 'Register', error: message, user: null });
+    const { getPlatformSettings } = await import('../platform/platform.service');
+    const platform = await getPlatformSettings();
+    res.render('pages/register', {
+      title: 'Register',
+      error: message,
+      user: null,
+      registrationEnabled: platform.registrationEnabled,
+      registrationMessage: platform.registrationDisabledMessage,
+    });
   }
 }
 
