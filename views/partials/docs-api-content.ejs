@@ -2,173 +2,195 @@
   const isPublicDocs = typeof docsPublic !== 'undefined' && !!docsPublic;
   const isAuthedDocs = typeof docsAuthenticated !== 'undefined' && !!docsAuthenticated;
   const keysHref = user ? (layoutRole === 'admin' ? '/admin/api-keys' : '/api-keys') : '/register';
-  const keysLabel = user ? 'API Keys' : 'your dashboard';
+  const keysLabel = user ? 'API keys' : 'Create an account';
 %>
 
 <header class="docs-hero" id="overview">
-  <p class="docs-eyebrow">Maraki Pay · API Reference</p>
-  <h1>Endpoint contracts for Ethiopian payment verification.</h1>
+  <p class="docs-eyebrow">Maraki Pay · API</p>
+  <h1>Check a payment from your server.</h1>
   <p class="docs-lead">
-    Maraki Pay exposes two server-to-server surfaces: a <strong>Bingo-compatible</strong> API
-    (<code>/verify-telebirr</code>, <code>/verify-cbe</code>, …) and a normalized <strong>v1 API</strong>
-    (<code>/api/v1/verify</code>) for custom backends. Call either from your server with
-    <code>x-api-key</code> — never from a browser.
+    You can call this two ways. Each bank has a short route, such as
+    <code>/verify-telebirr</code>, <code>/verify-cbe</code>, or <code>/verify-dashen</code>.
+    Those return a flat JSON body.
+    <code>/api/v1/verify</code> checks any of them in one route: you name the provider in the request, and the result comes back inside <code>data</code>.
+    Send the API key in the <code>x-api-key</code> header from your backend. Keep that key off the browser.
   </p>
 </header>
 
 <% if (docsPlaceholder) { %>
   <div class="docs-callout docs-callout-warn">
-    <strong>Example base URL</strong>
+    <strong>Sample host</strong>
     <p>
-      Samples use <code><%= apiBase %></code>. Set <code>PUBLIC_APP_URL</code> in production,
-      or use <code><%= liveOrigin %></code> while developing locally.
+      The examples below use <code><%= apiBase %></code>.
+      Set <code>PUBLIC_APP_URL</code> to your real domain before you go live.
+      On this machine the request host is <code><%= liveOrigin %></code>.
     </p>
   </div>
 <% } %>
 
 <% if (isPublicDocs) { %>
   <div class="docs-callout">
-    <strong>Public overview</strong>
+    <strong>Examples only</strong>
     <p>
-      Examples use fictional transaction numbers and masked account details.
-      <a href="/login">Sign in</a> for the full developer guide, integration checklists, and your live base URL.
+      Transaction numbers and account details on this page are made up.
+      <a href="/login">Sign in</a> for the setup notes and the base URL of this deployment.
     </p>
   </div>
 <% } %>
 
 <section class="docs-section" id="base-url">
   <h2>Base URL</h2>
-  <p>All verification traffic uses your deployed Maraki Pay origin over HTTPS:</p>
-  <pre class="landing-code"><code>Production: <%= apiBase %></code></pre>
+  <p>Use HTTPS. This deployment is:</p>
+  <pre class="landing-code"><code><%= apiBase %></code></pre>
   <ul class="docs-bullets">
-    <li><strong>Bingo routes</strong> — root paths: <code>/verify</code>, <code>/verify-telebirr</code>, …</li>
-    <li><strong>v1 routes</strong> — <code>/api/v1/verify</code> (alias: <code>/api/verify</code>)</li>
-    <li><strong>Health</strong> — <code>GET <%= apiBase %>/health</code></li>
+    <li>Short routes sit on the root. The path for each bank is in Banks.</li>
+    <li>The v1 route is <code>/api/v1/verify</code>. <code>/api/verify</code> does the same thing.</li>
+    <li>Health check: <code>GET <%= apiBase %>/health</code></li>
   </ul>
 </section>
 
 <section class="docs-section" id="authentication">
   <h2>Authentication</h2>
-  <p>Send your subscriber API key on every verification request:</p>
+  <p>Every verify call needs your API key:</p>
   <pre class="landing-code"><code>x-api-key: mp_live_your_secret_key
 Content-Type: application/json</code></pre>
   <p class="docs-note">
-    Create keys in <a href="<%= keysHref %>"><%= keysLabel %></a>.
-    The secret is shown once. Dashboard session routes may also accept JWT from
-    <code>POST /api/v1/auth/login</code>.
+    Create a key under <a href="<%= keysHref %>"><%= keysLabel %></a>.
+    We show the secret once.
   </p>
 </section>
 
 <section class="docs-section" id="bank-fields">
-  <h2>Supported banks &amp; required fields</h2>
+  <h2>Banks</h2>
   <p>
-    The JSON field is always <code>reference</code>. For Telebirr, send the
-    <strong>10-character transaction number</strong> from the SMS — not the payer name or amount.
+    Every check starts with <code>reference</code>: the transaction or receipt number from that bank.
+    Some banks also need a second field. Use the row for the bank you are checking.
   </p>
   <div class="table-scroll">
     <table class="data-table landing-docs-table docs-field-table">
       <thead>
-        <tr><th>Provider</th><th>Bingo route</th><th>Transaction number</th><th>Notes</th></tr>
+        <tr><th>Bank</th><th>Route</th><th>Send this</th></tr>
       </thead>
       <tbody>
         <tr>
-          <td><code>telebirr</code></td>
+          <td>Telebirr</td>
           <td><code>POST /verify-telebirr</code></td>
-          <td><code>reference</code></td>
-          <td>10-character code (e.g. <code><%= ex.telebirrTx %></code>). Optional <code>phoneNumber</code> for receiver matching.</td>
+          <td><code>reference</code> — the 10-character code, for example <code><%= ex.telebirrTx %></code>. Optional <code>phoneNumber</code> if you want the receiver checked.</td>
         </tr>
         <tr>
-          <td><code>cbe</code></td>
+          <td>CBE</td>
           <td><code>POST /verify-cbe</code></td>
-          <td><code>reference</code></td>
-          <td>FT number or CBE receipt URL. Optional <code>accountSuffix</code> — last 8 digits of your CBE account.</td>
+          <td><code>reference</code> — the FT number, for example <code><%= ex.cbeRef %></code>, or the CBE receipt link. An FT number also needs <code>accountSuffix</code>: the last 8 digits of the account. A receipt link that already includes those digits does not.</td>
         </tr>
         <tr>
-          <td><code>dashen</code></td>
+          <td>Dashen</td>
           <td><code>POST /verify-dashen</code></td>
-          <td><code>reference</code></td>
-          <td>Receipt / transaction number.</td>
+          <td><code>reference</code> — the receipt number, for example <code><%= ex.dashenRef %></code>, or the Dashen receipt link.</td>
         </tr>
         <tr>
-          <td><code>abyssinia</code> (BOA)</td>
+          <td>Bank of Abyssinia</td>
           <td><code>POST /verify-abyssinia</code></td>
-          <td><code>reference</code></td>
-          <td>Bank of Abyssinia transaction number.</td>
+          <td><code>reference</code> — the FT number, for example <code><%= ex.boaRef %></code>. Also send <code>accountSuffix</code>: the last 5 digits of the account.</td>
         </tr>
         <tr>
-          <td><code>cbebirr</code></td>
+          <td>CBE Birr</td>
           <td><code>POST /verify-cbebirr</code></td>
-          <td><code>reference</code></td>
-          <td>Receipt number. Optional <code>phoneNumber</code>.</td>
+          <td><code>reference</code> — the receipt number, for example <code><%= ex.cbeBirrRef %></code>. Also send <code>phoneNumber</code> in 251 format.</td>
         </tr>
         <tr>
-          <td><code>mpesa</code></td>
+          <td>M-Pesa</td>
           <td><code>POST /verify-mpesa</code></td>
-          <td><code>reference</code></td>
-          <td>Transaction number or supported receipt text.</td>
+          <td><code>reference</code> — the transaction number, for example <code><%= ex.mpesaRef %></code>.</td>
         </tr>
         <tr>
-          <td><code>auto</code></td>
+          <td>Awash, or let us detect</td>
           <td><code>POST /verify</code></td>
-          <td><code>reference</code></td>
-          <td>Detects provider from transaction number shape.</td>
+          <td><code>reference</code> only. Awash ids look like <code><%= ex.awashRef %></code>. For the other banks, this route picks the provider from the reference shape. Prefer the bank route when you already know it.</td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <p class="docs-label">Telebirr SMS → transaction number</p>
-  <p>
-    Players often paste the full Telebirr SMS. Extract the 10-character transaction number before calling the API,
-    or send the pasted SMS — Maraki Pay extracts the code automatically on <code>/verify-telebirr</code>.
-  </p>
-  <pre class="landing-code"><code>Dear Customer
-You have transferred ETB <%= ex.amount %>.00 to <%= ex.receiverName %> (<%= ex.accountMask %>) on <%= ex.smsDate %>.
-Your transaction number is <%= ex.telebirrTx %>.
-Thank you for using telebirr</code></pre>
   <p class="docs-note">
-    Send to API as <code>"reference": "<%= ex.telebirrTx %>"</code> (transaction number only).
+    If a customer pastes a full Telebirr SMS, you can send that text as <code>reference</code> on <code>/verify-telebirr</code>.
+    We read the code after “Your transaction number is”.
   </p>
 </section>
 
-<section class="docs-section" id="bingo-api">
-  <h2>Bingo-compatible API</h2>
+<section class="docs-section" id="direct-routes">
+  <h2>Direct routes</h2>
   <p>
-    Drop-in replacement for legacy verifier hosts. Responses are flat JSON with
-    <code>success</code>, <code>verified</code>, <code>amount</code>, and payee fields
-    at the top level (not wrapped in <code>data</code>).
+    Pick the route for the bank. Send <code>x-api-key</code> and a JSON body.
+    The provider comes from the path, so the body does not need a <code>provider</code> field.
+    The success body is the same shape for every bank: <code>success</code>, <code>verified</code>, <code>amount</code>, and the names on the receipt. There is no <code>data</code> wrapper.
   </p>
 
-  <div class="docs-endpoint">
-    <p class="docs-endpoint-head"><span class="docs-method">POST</span> <code><%= apiBase %>/verify-telebirr</code></p>
-    <p>Verify a Telebirr transfer. Requires <code>x-api-key</code>.</p>
-  </div>
-
-  <p class="docs-label">Request body</p>
-  <pre class="landing-code"><code>{
+  <p class="docs-label">Telebirr</p>
+  <pre class="landing-code"><code>POST <%= apiBase %>/verify-telebirr
+{
   "reference": "<%= ex.telebirrTx %>",
   "phoneNumber": "<%= ex.merchantPhone %>"
 }</code></pre>
-  <p class="docs-note"><code>phoneNumber</code> is optional — use your merchant Telebirr number for receiver matching.</p>
+
+  <p class="docs-label">CBE</p>
+  <pre class="landing-code"><code>POST <%= apiBase %>/verify-cbe
+{
+  "reference": "<%= ex.cbeRef %>",
+  "accountSuffix": "<%= ex.accountSuffix %>"
+}</code></pre>
+
+  <p class="docs-label">Dashen</p>
+  <pre class="landing-code"><code>POST <%= apiBase %>/verify-dashen
+{
+  "reference": "<%= ex.dashenRef %>"
+}</code></pre>
+
+  <p class="docs-label">Bank of Abyssinia</p>
+  <pre class="landing-code"><code>POST <%= apiBase %>/verify-abyssinia
+{
+  "reference": "<%= ex.boaRef %>",
+  "accountSuffix": "<%= ex.boaSuffix %>"
+}</code></pre>
+
+  <p class="docs-label">CBE Birr</p>
+  <pre class="landing-code"><code>POST <%= apiBase %>/verify-cbebirr
+{
+  "reference": "<%= ex.cbeBirrRef %>",
+  "phoneNumber": "<%= ex.merchantPhone %>"
+}</code></pre>
+
+  <p class="docs-label">M-Pesa</p>
+  <pre class="landing-code"><code>POST <%= apiBase %>/verify-mpesa
+{
+  "reference": "<%= ex.mpesaRef %>"
+}</code></pre>
+
+  <p class="docs-label">Awash, or auto-detect</p>
+  <pre class="landing-code"><code>POST <%= apiBase %>/verify
+{
+  "reference": "<%= ex.awashRef %>"
+}</code></pre>
 
   <p class="docs-label">cURL</p>
-  <pre class="landing-code"><code>curl -X POST "<%= apiBase %>/verify-telebirr" \
+  <p>Swap the path and the JSON for the bank you are checking.</p>
+  <pre class="landing-code"><code>curl -X POST "<%= apiBase %>/verify-cbe" \
   -H "Content-Type: application/json" \
   -H "x-api-key: mp_live_your_secret_key" \
   -d '{
-    "reference": "<%= ex.telebirrTx %>",
-    "phoneNumber": "<%= ex.merchantPhone %>"
+    "reference": "<%= ex.cbeRef %>",
+    "accountSuffix": "<%= ex.accountSuffix %>"
   }'</code></pre>
 
-  <p class="docs-label">Success response — HTTP 200</p>
+  <p class="docs-label">Success — HTTP 200</p>
+  <p>Names and the <code>provider</code> value change with the receipt. Amounts are in birr.</p>
   <pre class="landing-code"><code>{
   "success": true,
   "verified": true,
   "amount": <%= ex.amount %>,
   "transactionAmount": <%= ex.amount %>,
   "verifiedAmount": <%= ex.amount %>,
-  "reference": "<%= ex.telebirrTx %>",
-  "provider": "telebirr",
+  "reference": "<%= ex.cbeRef %>",
+  "provider": "cbe",
   "currency": "ETB",
   "senderName": "<%= ex.senderName %>",
   "receiverName": "<%= ex.receiverName %>",
@@ -178,69 +200,55 @@ Thank you for using telebirr</code></pre>
   "settledAmount": <%= ex.amount %>,
   "totalPaidAmount": <%= ex.amount %>
 }</code></pre>
-
-  <div class="docs-endpoint">
-    <p class="docs-endpoint-head"><span class="docs-method">POST</span> <code><%= apiBase %>/verify-cbe</code></p>
-    <p>Verify a Commercial Bank of Ethiopia transfer.</p>
-  </div>
-
-  <p class="docs-label">Request body</p>
-  <pre class="landing-code"><code>{
-  "reference": "<%= ex.cbeRef %>",
-  "accountSuffix": "<%= ex.accountSuffix %>"
-}</code></pre>
-
-  <p class="docs-label">All Bingo-compatible routes</p>
-  <pre class="landing-code"><code>POST <%= apiBase %>/verify
-POST <%= apiBase %>/verify-telebirr
-POST <%= apiBase %>/verify-cbe
-POST <%= apiBase %>/verify-dashen
-POST <%= apiBase %>/verify-abyssinia
-POST <%= apiBase %>/verify-cbebirr
-POST <%= apiBase %>/verify-mpesa</code></pre>
 </section>
 
 <section class="docs-section" id="v1-api">
-  <h2>Maraki Pay v1 API</h2>
+  <h2>v1 API</h2>
   <p>
-    Normalized JSON for custom backends, e-commerce, and internal tools.
-    Same verification engine — different request/response envelope.
+    Same check, one route. Put the bank’s code in <code>provider</code>
+    (<code>CBE</code>, <code>TELEBIRR</code>, <code>DASHEN</code>, <code>BOA</code>, <code>CBE_BIRR</code>, <code>MPESA</code>, <code>AWASH</code>).
+    The extra fields are the same ones in the Banks table.
+    The result sits under <code>data</code>.
   </p>
 
   <div class="docs-endpoint">
     <p class="docs-endpoint-head"><span class="docs-method">POST</span> <code><%= apiBase %>/api/v1/verify</code></p>
-    <p>Universal verification. Alias: <code>POST <%= apiBase %>/api/verify</code></p>
+    <p>One route for every provider. <code>POST <%= apiBase %>/api/verify</code> is the same call.</p>
   </div>
 
   <p class="docs-label">Request body</p>
   <pre class="landing-code"><code>{
-  "provider": "TELEBIRR",
-  "reference": "<%= ex.telebirrTx %>",
-  "amount": <%= ex.amount %>,
-  "receiver": "<%= ex.merchantPhone %>"
+  "provider": "CBE",
+  "reference": "<%= ex.cbeRef %>",
+  "accountSuffix": "<%= ex.accountSuffix %>"
 }</code></pre>
+  <p class="docs-note">
+    Bank of Abyssinia also needs <code>accountSuffix</code> (last 5 digits).
+    CBE Birr needs <code>phoneNumber</code> in 251 format.
+    Telebirr can take an optional <code>phoneNumber</code>.
+    You can also send <code>amount</code> and <code>receiver</code> if you want those checked against the receipt.
+  </p>
 
   <p class="docs-label">cURL</p>
   <pre class="landing-code"><code>curl -X POST "<%= apiBase %>/api/v1/verify" \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: mp_live_your_secret_key" \
+  -H "x-api-key: mp_live_your_secret_key" \
   -d '{
-    "provider": "TELEBIRR",
-    "reference": "<%= ex.telebirrTx %>",
-    "amount": <%= ex.amount %>,
-    "receiver": "<%= ex.merchantPhone %>"
+    "provider": "BOA",
+    "reference": "<%= ex.boaRef %>",
+    "accountSuffix": "<%= ex.boaSuffix %>"
   }'</code></pre>
 
-  <p class="docs-label">Success response — HTTP 200</p>
+  <p class="docs-label">Success — HTTP 200</p>
   <pre class="landing-code"><code>{
   "success": true,
   "data": {
     "verified": true,
     "success": true,
     "status": "VERIFIED",
-    "provider": "TELEBIRR",
-    "providerName": "Telebirr",
-    "reference": "<%= ex.telebirrTx %>",
+    "provider": "CBE",
+    "providerName": "Commercial Bank of Ethiopia",
+    "reference": "<%= ex.cbeRef %>",
     "amount": <%= ex.amount %>,
     "currency": "ETB",
     "sender": "<%= ex.senderName %>",
@@ -256,70 +264,69 @@ POST <%= apiBase %>/verify-mpesa</code></pre>
 }</code></pre>
 
   <p class="docs-note">
-    v1 uses provider codes like <code>TELEBIRR</code>, <code>CBE</code>, <code>DASHEN</code>.
-    Bingo routes infer or fix the provider from the URL path.
+    On the direct routes the bank is the URL. On v1 you send the code from the Providers table.
   </p>
 </section>
 
 <section class="docs-section" id="responses">
-  <h2>Responses &amp; errors</h2>
+  <h2>Status codes</h2>
   <div class="table-scroll">
     <table class="data-table landing-docs-table docs-field-table">
       <thead>
-        <tr><th>HTTP</th><th>Meaning</th><th>Action</th></tr>
+        <tr><th>HTTP</th><th>What it means</th><th>What to do</th></tr>
       </thead>
       <tbody>
         <tr>
           <td><code>200</code></td>
-          <td>Verified (Bingo: <code>success: true</code>; v1: <code>data.verified: true</code>)</td>
-          <td>Fulfill order / credit wallet</td>
+          <td>Found. Direct routes set <code>success: true</code>. v1 sets <code>data.verified: true</code>.</td>
+          <td>Compare the amount and receiver with what the customer claimed before you credit them.</td>
         </tr>
         <tr>
           <td><code>400</code></td>
-          <td>Missing transaction number or invalid payload</td>
-          <td>Fix request; show message to support</td>
+          <td>The reference is missing, or the JSON is not valid.</td>
+          <td>Fix the request. The <code>error</code> text is safe to show to your support staff.</td>
         </tr>
         <tr>
           <td><code>401</code></td>
-          <td>Invalid or missing API key</td>
-          <td>Check <code>x-api-key</code> header</td>
+          <td>No API key, or the key is wrong.</td>
+          <td>Check the <code>x-api-key</code> header.</td>
         </tr>
         <tr>
           <td><code>402</code></td>
-          <td>Credits / quota exhausted</td>
-          <td>Upgrade plan or buy verification pack</td>
+          <td>This account has no verifications left for the month.</td>
+          <td>Upgrade the plan or buy a credit pack.</td>
         </tr>
         <tr>
           <td><code>403</code></td>
-          <td>Account paused (Radar) or suspended</td>
-          <td>Resume in Radar or contact admin</td>
+          <td>The account is paused in Radar, or it is suspended.</td>
+          <td>Turn Radar back on, or ask an admin.</td>
         </tr>
         <tr>
           <td><code>404</code></td>
-          <td>Payment not found / not verified</td>
-          <td>Ask customer to confirm transaction number</td>
+          <td>That payment was not found.</td>
+          <td>Ask the customer to check the transaction number.</td>
         </tr>
         <tr>
           <td><code>409</code></td>
-          <td>Transaction already verified by another account</td>
-          <td>Treat as fraud signal</td>
+          <td>Another account already verified this reference.</td>
+          <td>Do not credit it again.</td>
         </tr>
         <tr>
           <td><code>429</code></td>
-          <td>Rate limit</td>
-          <td>Retry with backoff; honor <code>retryAfter</code> if present</td>
+          <td>Too many calls.</td>
+          <td>Wait and retry. Use <code>retryAfter</code> when the body includes it.</td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <p class="docs-label">Bingo error body</p>
+  <p class="docs-label">Direct route error</p>
   <pre class="landing-code"><code>{
   "success": false,
   "error": "Payment could not be verified. Please check your transaction number and try again."
 }</code></pre>
 
-  <p class="docs-label">v1 error body</p>
+  <p class="docs-label">v1 error</p>
   <pre class="landing-code"><code>{
   "success": false,
   "error": {
@@ -330,14 +337,14 @@ POST <%= apiBase %>/verify-mpesa</code></pre>
 </section>
 
 <section class="docs-section" id="providers">
-  <h2>Active providers</h2>
-  <p>Provider codes for the v1 API (<code>provider</code> field). Bingo routes use lowercase path names.</p>
+  <h2>Providers on this server</h2>
+  <p>v1 uses the code in the first column. The direct route is the path in the last column.</p>
   <div class="table-scroll">
     <table class="data-table landing-docs-table">
-      <thead><tr><th>v1 code</th><th>Name</th><th>Bingo route</th></tr></thead>
+      <thead><tr><th>v1 code</th><th>Name</th><th>Direct route</th></tr></thead>
       <tbody>
         <% providers.forEach(function (p) {
-          const bingoMap = {
+          const routeMap = {
             CBE: '/verify-cbe',
             TELEBIRR: '/verify-telebirr',
             DASHEN: '/verify-dashen',
@@ -346,12 +353,12 @@ POST <%= apiBase %>/verify-mpesa</code></pre>
             MPESA: '/verify-mpesa',
             AWASH: '/verify',
           };
-          const bingoRoute = bingoMap[p.code] || '/verify';
+          const directRoute = routeMap[p.code] || '/verify';
         %>
           <tr>
             <td><code><%= p.code %></code></td>
             <td><%= p.name %></td>
-            <td><code>POST <%= bingoRoute %></code></td>
+            <td><code>POST <%= directRoute %></code></td>
           </tr>
         <% }); %>
       </tbody>
@@ -360,57 +367,58 @@ POST <%= apiBase %>/verify-mpesa</code></pre>
 </section>
 
 <% if (isAuthedDocs) { %>
-<section class="docs-section" id="bingo-setup">
-  <h2>Integration setup</h2>
+<section class="docs-section" id="setup">
+  <h2>Setup</h2>
   <p>
-    Point your backend at Maraki Pay using the Bingo-compatible routes above.
-    Configure your verifier base URL and API key in your server environment — never expose the key in client apps.
+    Put the base URL and the API key in your server environment.
+    The key stays on the server.
   </p>
 
-  <p class="docs-label">Environment variables</p>
+  <p class="docs-label">Environment</p>
   <pre class="landing-code"><code>VERIFY_API_BASE=<%= apiBase %>
 VERIFY_API_KEY=mp_live_your_secret_key</code></pre>
 
-  <p class="docs-label">Example request</p>
-  <pre class="landing-code"><code>POST {VERIFY_API_BASE}/verify-telebirr
+  <p class="docs-label">Call</p>
+  <p>Use the route and fields from Banks. This one is CBE.</p>
+  <pre class="landing-code"><code>POST {VERIFY_API_BASE}/verify-cbe
 Headers:
   Content-Type: application/json
   x-api-key: {VERIFY_API_KEY}
 
 Body:
 {
-  "reference": "<%= ex.telebirrTx %>",
-  "phoneNumber": "<%= ex.merchantPhone %>"
+  "reference": "<%= ex.cbeRef %>",
+  "accountSuffix": "<%= ex.accountSuffix %>"
 }</code></pre>
 
-  <p class="docs-label">Typical deposit flow</p>
+  <p class="docs-label">A deposit, in order</p>
   <div class="docs-flow">
     <div class="docs-flow-step">
       <span>1</span>
       <div>
-        <strong>Customer pastes SMS or code</strong>
-        <p>Your app receives the full SMS or the 10-character transaction number.</p>
+        <strong>The customer sends proof of payment</strong>
+        <p>That is the SMS, the receipt link, or the transaction number from the bank they used.</p>
       </div>
     </div>
     <div class="docs-flow-step">
       <span>2</span>
       <div>
-        <strong>Extract transaction number</strong>
-        <p>Parse <code>Your transaction number is …</code> from the SMS, or accept the code directly.</p>
+        <strong>Take the fields that bank asks for</strong>
+        <p>Look up the bank in Banks. Send <code>reference</code>, and <code>accountSuffix</code> or <code>phoneNumber</code> when that row says so.</p>
       </div>
     </div>
     <div class="docs-flow-step">
       <span>3</span>
       <div>
-        <strong>Call Maraki Pay</strong>
-        <p><code>POST {VERIFY_API_BASE}/verify-telebirr</code> with <code>x-api-key</code>.</p>
+        <strong>Ask Maraki Pay</strong>
+        <p>POST the route for that bank with <code>x-api-key</code>. Or POST <code>/api/v1/verify</code> and set <code>provider</code>.</p>
       </div>
     </div>
     <div class="docs-flow-step">
       <span>4</span>
       <div>
-        <strong>Match amount &amp; payee locally</strong>
-        <p>Compare verified amount to the customer input and check receiver against your merchant settings.</p>
+        <strong>Check amount and receiver yourself</strong>
+        <p>Match the returned amount to what the customer said they paid, and match the receiver to your account.</p>
       </div>
     </div>
   </div>
@@ -418,20 +426,19 @@ Body:
 <% } %>
 
 <section class="docs-section" id="limits">
-  <h2>Limits &amp; billing</h2>
-  <ul class="docs-bullets">
-    <li>Each verification consumes credits according to your subscription plan.</li>
-    <li>Monthly limits and purchased packs apply per account.</li>
-    <li>Radar caps can pause verifications when daily/monthly thresholds are hit.</li>
-    <li>Rate limits return <code>429</code> — retry with exponential backoff.</li>
-  </ul>
+  <h2>Limits</h2>
+  <p>
+    A successful check uses one credit from the monthly plan, or from a pack you bought for this month.
+    Radar can stop calls when a daily or monthly cap is hit. If you are going too fast, the API returns
+    <code>429</code>. Wait, then try again.
+  </p>
   <div class="docs-cta-row">
     <% if (isAuthedDocs) { %>
-      <a href="/api-docs" class="btn">Open Swagger UI</a>
+      <a href="/api-docs" class="btn">Open Swagger</a>
       <a href="<%= keysHref %>" class="btn btn-outline">API keys</a>
     <% } else { %>
-      <a href="/register" class="btn">Create account</a>
-      <a href="/pricing" class="btn btn-outline">Pricing</a>
+      <a href="/register" class="btn">Create an account</a>
+      <a href="/pricing" class="btn btn-outline">See pricing</a>
     <% } %>
   </div>
 </section>

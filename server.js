@@ -11,4 +11,11 @@ if (!fs.existsSync(entry)) {
   process.exit(1);
 }
 
+console.log("\n\n ======================================== ")
+console.log('entry', entry);
+console.log('__dirname', __dirname);
+console.log('path.join(__dirname, \'dist\', \'server.js\')', path.join(__dirname, 'dist', 'server.js'));
+console.log('fs.existsSync(entry)', fs.existsSync(entry));
+console.log('fs.existsSync(entry)', fs.existsSync(entry));
+console.log("======================================== \n\n ")
 require(entry);

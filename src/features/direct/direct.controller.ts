@@ -1,8 +1,9 @@
 import { Request, Response } from 'express';
-import { verifyForBingo, BingoProvider } from './bingo-compat.service';
+import { verifyDirect, DirectProvider } from './direct.service';
 import { extractTelebirrReference } from '../providers/telebirr/telebirr.parser';
+import { getRequestMeta } from '../../shared/utils/requestMeta';
 
-function normalizeReference(raw: string, provider?: BingoProvider): string {
+function normalizeReference(raw: string, provider?: DirectProvider): string {
   const trimmed = raw.trim();
   if (!trimmed) return trimmed;
   if (provider === 'telebirr' || provider === 'auto' || !provider) {
@@ -12,7 +13,7 @@ function normalizeReference(raw: string, provider?: BingoProvider): string {
   return trimmed;
 }
 
-function readBody(req: Request, provider?: BingoProvider) {
+function readBody(req: Request, provider?: DirectProvider) {
   const rawReference = String(req.body.reference || req.body.receiptNumber || '').trim();
   const reference = normalizeReference(rawReference, provider);
   const suffix = req.body.accountSuffix ?? req.body.suffix ?? null;
@@ -26,19 +27,17 @@ function readBody(req: Request, provider?: BingoProvider) {
   };
 }
 
-import { getRequestMeta } from '../../shared/utils/requestMeta';
-
-async function handleVerify(req: Request, res: Response, provider?: BingoProvider) {
+async function handleVerify(req: Request, res: Response, provider?: DirectProvider) {
   const body = readBody(req, provider);
   if (!body.reference) {
     return res.status(400).json({
       success: false,
-      error: 'Transaction number is required.',
+      error: 'Transaction/reference number is required.',
     });
   }
 
   const meta = getRequestMeta(req);
-  const result = await verifyForBingo(
+  const result = await verifyDirect(
     req.user!.id,
     { ...body, provider },
     {

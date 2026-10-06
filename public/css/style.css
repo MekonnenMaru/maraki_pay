@@ -563,6 +563,20 @@ body.sidebar-collapsed .profile-chip { justify-content: center; }
 .page-heading p { font-size: 0.78rem; color: var(--muted); }
 
 .topbar-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.topbar-home {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.topbar-home:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-light); }
 
 .content { padding: 1.25rem; flex: 1; }
 

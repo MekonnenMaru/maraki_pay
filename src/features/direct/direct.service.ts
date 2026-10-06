@@ -4,7 +4,7 @@ import { ProviderResult } from '../providers/provider.types';
 import { AppError } from '../../shared/utils/errors';
 import { verifyTransaction, VerifyContext } from '../verification/verification.service';
 
-export type BingoProvider =
+export type DirectProvider =
   | 'auto'
   | 'cbe'
   | 'telebirr'
@@ -13,15 +13,15 @@ export type BingoProvider =
   | 'cbebirr'
   | 'mpesa';
 
-export interface BingoVerifyInput {
+export interface DirectVerifyInput {
   reference: string;
   suffix?: string;
   accountSuffix?: string;
   phoneNumber?: string;
-  provider?: BingoProvider;
+  provider?: DirectProvider;
 }
 
-function resolveProviderKey(input: BingoVerifyInput): string {
+function resolveProviderKey(input: DirectVerifyInput): string {
   if (input.provider && input.provider !== 'auto') {
     return input.provider;
   }
@@ -32,7 +32,7 @@ function resolveProviderKey(input: BingoVerifyInput): string {
   });
 }
 
-export function toBingoSuccessResponse(
+export function toDirectSuccessResponse(
   providerKey: string,
   reference: string,
   result: ProviderResult,
@@ -82,15 +82,15 @@ export function toBingoSuccessResponse(
   return base;
 }
 
-export function toBingoErrorResponse(message: string, retryAfter?: number) {
+export function toDirectErrorResponse(message: string, retryAfter?: number) {
   const body: Record<string, unknown> = { success: false, error: message };
   if (retryAfter) body.retryAfter = retryAfter;
   return body;
 }
 
-export async function verifyForBingo(
+export async function verifyDirect(
   userId: string,
-  input: BingoVerifyInput,
+  input: DirectVerifyInput,
   context: VerifyContext = {},
 ) {
   const providerKey = resolveProviderKey(input);
@@ -113,7 +113,7 @@ export async function verifyForBingo(
       return {
         status: 404,
         body: {
-          ...toBingoErrorResponse(
+          ...toDirectErrorResponse(
             'Payment could not be verified. Please check your reference and try again.',
           ),
           verified: false,
@@ -131,7 +131,7 @@ export async function verifyForBingo(
       };
     }
 
-    const body = toBingoSuccessResponse(providerKey, result.reference, {
+    const body = toDirectSuccessResponse(providerKey, result.reference, {
       verified: true,
       status: VerificationStatus.VERIFIED,
       amount: result.amount ?? undefined,
@@ -159,18 +159,18 @@ export async function verifyForBingo(
   } catch (err) {
     if (err instanceof AppError) {
       if (err.statusCode === 409) {
-        return { status: 409, body: toBingoErrorResponse(err.message) };
+        return { status: 409, body: toDirectErrorResponse(err.message) };
       }
       if (err.statusCode === 402 || err.message.includes('credits') || err.message.includes('limit')) {
-        return { status: 402, body: toBingoErrorResponse('No verifications left on your monthly quota') };
+        return { status: 402, body: toDirectErrorResponse('No verifications left on your monthly quota') };
       }
       if (err.statusCode === 400) {
-        return { status: 400, body: toBingoErrorResponse(err.message) };
+        return { status: 400, body: toDirectErrorResponse(err.message) };
       }
     }
     return {
       status: 500,
-      body: toBingoErrorResponse('Payment could not be verified. Please check your reference and try again.'),
+      body: toDirectErrorResponse('Payment could not be verified. Please check your reference and try again.'),
     };
   }
 }

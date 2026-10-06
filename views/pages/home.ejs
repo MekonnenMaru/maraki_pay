@@ -9,7 +9,7 @@
   <div class="landing-hero-visual" aria-hidden="true">
     <% if (site.heroImageUrl) { %>
       <div class="landing-hero-stage">
-        <img class="landing-hero-photo" src="<%= site.heroImageUrl %>" alt="">
+        <img class="landing-hero-photo" src="<%= site.heroImageUrl %>" alt="" width="880" height="1170" fetchpriority="high" decoding="async">
         <div class="landing-phone">
           <div class="landing-phone-screen">
             <div class="landing-verify-badge">
@@ -98,10 +98,10 @@
     </div>
     <pre class="landing-code"><code>curl -X POST "<%= typeof apiBase !== 'undefined' ? apiBase : (typeof host !== 'undefined' ? host : 'https://your-domain.com') %>/api/v1/verify" \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: mp_live_your_secret_key" \
+  -H "X-API-Key: YOUR_API_KEY" \
   -d '{
     "provider": "TELEBIRR",
-    "reference": "DF79O7F16B",
+    "reference": "DF79OXADER",
     "amount": 1500
   }'</code></pre>
   </div>

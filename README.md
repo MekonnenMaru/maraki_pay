@@ -37,11 +37,11 @@ Ethiopian payment transaction verification API with Express + TypeScript + MySQL
 
 4. Open http://localhost:3000
 
-## Bingo app integration
+## Direct routes
 
-This service is compatible with `maraki_bingo` / `receiptVerifyService.js` and the [verifier-api](https://github.com/Vixen878/verifier-api) contract.
+These paths return a flat JSON body. The bank is the URL. Send the API key in `x-api-key`.
 
-In your bingo `.env`:
+In the calling app:
 
 ```env
 VERIFY_API_BASE=http://localhost:3000

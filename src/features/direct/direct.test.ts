@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { toBingoSuccessResponse, toBingoErrorResponse } from './bingo-compat.service';
+import { toDirectSuccessResponse, toDirectErrorResponse } from './direct.service';
 import { VerificationStatus } from '@prisma/client';
 
-describe('bingo-compat', () => {
+describe('direct routes', () => {
   it('builds flat success response with amount fields', () => {
-    const body = toBingoSuccessResponse('telebirr', 'DF79O7F16B', {
+    const body = toDirectSuccessResponse('telebirr', 'DF79O7F16B', {
       verified: true,
       status: VerificationStatus.VERIFIED,
       amount: 250,
@@ -22,7 +22,7 @@ describe('bingo-compat', () => {
   });
 
   it('builds flat error response', () => {
-    const body = toBingoErrorResponse('Invalid API key');
+    const body = toDirectErrorResponse('Invalid API key');
     expect(body).toEqual({ success: false, error: 'Invalid API key' });
   });
 });

@@ -9,7 +9,7 @@ import { notFoundHandler } from './shared/middleware/notFound.middleware';
 import { apiLimiter } from './shared/middleware/rateLimiter';
 import apiRoutes from './routes/index';
 import webRoutes from './features/web/web.routes';
-import bingoCompatRoutes from './features/bingo-compat/bingo-compat.routes';
+import directRoutes from './features/direct/direct.routes';
 import { optionalAuth } from './features/auth/auth.middleware';
 import { env } from './config/env';
 
@@ -53,12 +53,16 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(express.static(path.join(process.cwd(), 'public')));
+app.use(
+  express.static(path.join(process.cwd(), 'public'), {
+    maxAge: env.NODE_ENV === 'production' ? '7d' : 0,
+  }),
+);
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use(optionalAuth);
 app.use(webRoutes);
-app.use(apiLimiter, bingoCompatRoutes);
+app.use(apiLimiter, directRoutes);
 app.use('/api/v1', apiLimiter, apiRoutes);
 app.use('/api', apiLimiter, apiRoutes);
 

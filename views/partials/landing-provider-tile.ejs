@@ -1,8 +1,12 @@
 <% const hidden = typeof ariaHidden !== 'undefined' && ariaHidden; %>
-<% providers.forEach(function(p) { %>
+<% providers.forEach(function(p) {
+     const logoSrc = (p.logoUrl && String(p.logoUrl).indexOf('/img/providers/') === 0 && String(p.logoUrl).slice(-4) === '.svg')
+       ? String(p.logoUrl).slice(0, -4) + '.webp'
+       : p.logoUrl;
+%>
   <span class="landing-provider"<% if (hidden) { %> aria-hidden="true"<% } %>>
-    <% if (p.logoUrl) { %>
-      <img src="<%= p.logoUrl %>" alt="<%= hidden ? '' : p.name %>" width="32" height="32" loading="lazy" class="landing-provider-logo"<% if (hidden) { %> aria-hidden="true"<% } %>>
+    <% if (logoSrc) { %>
+      <img src="<%= logoSrc %>" alt="<%= hidden ? '' : p.name %>" width="32" height="32" loading="lazy" decoding="async" class="landing-provider-logo"<% if (hidden) { %> aria-hidden="true"<% } %>>
     <% } else { %>
       <span class="landing-provider-label"><%= p.name %></span>
     <% } %>

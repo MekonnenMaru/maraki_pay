@@ -1,0 +1,28 @@
+curl -X POST "http://localhost:3009/api/v1/verify" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: mp_f830699c076b863dab553db6af8539700a3a1b8799edc17d" \
+  -d '{
+    "provider": "TELEBIRR",
+    "reference": "DF79O7F16B",
+    "amount": 200
+  }'
+
+
+
+
+
+  
+  
+  curl -X POST "http://localhost:3009/api/v1/verify" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: mp_f830699c076b863dab553db6af8539700a3a1b8799edc17d" \
+  -d '{
+    "provider": "TELEBIRR",
+    "reference": "DF79O7F16B",
+    "amount": 200
+  }'
+
+
+
+  
+  

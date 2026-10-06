@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { prisma } from '../../config/database';
 
-export async function requireBingoApiKey(req: Request, res: Response, next: NextFunction) {
+export async function requireDirectApiKey(req: Request, res: Response, next: NextFunction) {
   const apiKey =
     (req.headers['x-api-key'] as string | undefined) ||
     (typeof req.query.apiKey === 'string' ? req.query.apiKey : undefined);

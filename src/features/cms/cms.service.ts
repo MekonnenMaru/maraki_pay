@@ -11,10 +11,10 @@ export const SAMPLE_SITE_IMAGES = [
   {
     filename: 'sample-hero-merchant.jpg',
     originalName: 'Merchant portrait (sample)',
-    url: '/uploads/sample-hero-merchant.jpg',
+    url: '/img/hero/merchant.webp',
     alt: 'Smiling professional looking toward the camera',
-    mimeType: 'image/jpeg',
-    sizeBytes: 397655,
+    mimeType: 'image/webp',
+    sizeBytes: 86932,
   },
   {
     filename: 'sample-hero-portrait.jpg',
@@ -50,7 +50,7 @@ export const DEFAULT_SITE_CONTENT = {
   heroBrandSignal: 'Maraki Pay',
   heroHeadline: 'One API to verify every Ethiopian payment.',
   heroLead:
-    'Confirm CBE, Telebirr, Dashen, BOA, and wallet transfers before you fulfill — clean JSON, every time.',
+    'Confirm CBE, CBEBirr, Telebirr, Dashen, BOA, and wallet transfers before you fulfill — clean JSON, every time.',
   heroPrimaryCta: 'Start free',
   heroSecondaryCta: 'Read the docs',
   heroImageUrl: SAMPLE_SITE_IMAGES[0].url as string | null,
@@ -117,6 +117,7 @@ export async function ensureSampleMedia(client: PrismaClient | typeof prisma = p
   // unless an admin already set a custom non-sample hero.
   const sampleUrls = new Set<string>(SAMPLE_SITE_IMAGES.map((s) => s.url));
   const knownLegacy = [
+    '/uploads/sample-hero-merchant.jpg',
     'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1400&q=80',
     'https://images.unsplash.com/photo-1556745757-8d76bdb6984b?auto=format&fit=crop&w=1400&q=80',
     'https://images.unsplash.com/photo-1556155092-490a1ba16284?auto=format&fit=crop&w=1400&q=80',
