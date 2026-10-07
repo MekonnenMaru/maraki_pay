@@ -78,9 +78,21 @@ async function fetchReceiptHtml(reference: string): Promise<string | null> {
   }
 }
 
+/** Telebirr. Verifies the 10-character transaction code, including one pasted inside an SMS. */
 export const telebirrProvider: PaymentProviderAdapter = {
   code: 'TELEBIRR',
   name: 'Telebirr',
+  aliases: ['telebirr'],
+  matches(reference: string) {
+    return isTelebirrRef(reference);
+  },
+  extractReference(reference: string) {
+    return extractTelebirrReference(reference);
+  },
+  normalizeReference(reference: string) {
+    const trimmed = reference.trim();
+    return extractTelebirrReference(trimmed) ?? trimmed.toUpperCase();
+  },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const reference = extractTelebirrReference(input.reference);
     if (!reference || !isTelebirrRef(input.reference)) {

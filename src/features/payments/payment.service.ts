@@ -34,6 +34,7 @@ const OPEN_PAYMENT_STATUSES: PaymentOrderStatus[] = [
   PaymentOrderStatus.SUBMITTED,
 ];
 
+/** Payments. Fields for a Telebirr, bank, or wallet method shown at checkout. */
 export type PaymentMethodInput = {
   code?: string;
   label?: string;
@@ -121,6 +122,7 @@ function assertAutoVerifyReady(mode: PaymentVerificationMode, providerCode: stri
   }
 }
 
+/** Payments. Creates the built-in payment methods when they are missing. */
 export async function ensurePaymentMethodDefaults(client: PrismaClient | typeof prisma = prisma) {
   for (const method of DEFAULT_METHODS) {
     await client.paymentMethod.upsert({
@@ -131,6 +133,7 @@ export async function ensurePaymentMethodDefaults(client: PrismaClient | typeof 
   }
 }
 
+/** Payments. Ways a customer can pay. */
 export async function listPaymentMethods(opts: { activeOnly?: boolean } = {}) {
   return prisma.paymentMethod.findMany({
     where: opts.activeOnly ? { isActive: true } : undefined,
@@ -138,10 +141,12 @@ export async function listPaymentMethods(opts: { activeOnly?: boolean } = {}) {
   });
 }
 
+/** Payments. One payment method. */
 export async function getPaymentMethod(id: string) {
   return prisma.paymentMethod.findUnique({ where: { id } });
 }
 
+/** Payments. Adds a payment method. */
 export async function createPaymentMethod(input: PaymentMethodInput) {
   const label = String(input.label || '').trim();
   if (label.length < 2) throw new AppError('Method name is required', 400);
@@ -171,6 +176,7 @@ export async function createPaymentMethod(input: PaymentMethodInput) {
   });
 }
 
+/** Payments. Saves a payment method. */
 export async function updatePaymentMethod(id: string, input: PaymentMethodInput) {
   const method = await getPaymentMethod(id);
   if (!method) throw new AppError('Payment method not found', 404);
@@ -211,6 +217,7 @@ export async function updatePaymentMethod(id: string, input: PaymentMethodInput)
   });
 }
 
+/** Payments. Deletes a payment method. */
 export async function deletePaymentMethod(id: string) {
   const method = await getPaymentMethod(id);
   if (!method) throw new AppError('Payment method not found', 404);
@@ -226,6 +233,7 @@ export async function deletePaymentMethod(id: string) {
 
 type ActorMeta = { actorUserId?: string; ipAddress?: string | null; userAgent?: string | null };
 
+/** Payments. Opens an order for a plan. */
 export async function createPlanPaymentOrder(
   userId: string,
   planCode: string,
@@ -281,6 +289,7 @@ export async function createPlanPaymentOrder(
   return { immediate: false as const, order };
 }
 
+/** Payments. Opens an order for a credit pack. */
 export async function createPackPaymentOrder(
   userId: string,
   packId: string,
@@ -331,6 +340,7 @@ async function requireActiveMethod(id: string) {
   return method;
 }
 
+/** Payments. One order owned by this account. */
 export async function getPaymentOrderForUser(orderId: string, userId: string) {
   const order = await prisma.paymentOrder.findUnique({
     where: { id: orderId },
@@ -340,6 +350,7 @@ export async function getPaymentOrderForUser(orderId: string, userId: string) {
   return order;
 }
 
+/** Payments. One order for an admin. */
 export async function getPaymentOrderAdmin(orderId: string) {
   const order = await prisma.paymentOrder.findUnique({
     where: { id: orderId },
@@ -353,6 +364,7 @@ export async function getPaymentOrderAdmin(orderId: string) {
   return order;
 }
 
+/** Payments. Orders for the signed-in account. */
 export async function listMyPaymentOrders(userId: string, query: Record<string, unknown> = {}) {
   const { page, limit, skip } = parsePagination(query, { limit: 20 });
   const where: Prisma.PaymentOrderWhereInput = { userId };
@@ -372,6 +384,7 @@ export async function listMyPaymentOrders(userId: string, query: Record<string, 
   return { items, pagination: paginationMeta(page, limit, total) };
 }
 
+/** Payments. All orders. */
 export async function listAdminPaymentOrders(query: Record<string, unknown> = {}) {
   const { page, limit, skip } = parsePagination(query, { limit: 30 });
   const where: Prisma.PaymentOrderWhereInput = {};
@@ -406,6 +419,7 @@ export async function listAdminPaymentOrders(query: Record<string, unknown> = {}
   return { items, pagination: paginationMeta(page, limit, total) };
 }
 
+/** Payments. Customer submits the transaction number for an open order. */
 export async function submitPaymentReference(
   orderId: string,
   userId: string,
@@ -591,6 +605,7 @@ async function tryAutoVerifyPaymentOrder(orderId: string, meta: ActorMeta) {
   }
 }
 
+/** Payments. Customer cancels an open order. */
 export async function cancelPaymentOrder(orderId: string, userId: string, meta: ActorMeta = {}) {
   const order = await getPaymentOrderForUser(orderId, userId);
   if (
@@ -618,6 +633,7 @@ export async function cancelPaymentOrder(orderId: string, userId: string, meta: 
   return updated;
 }
 
+/** Payments. Marks an order paid and applies the plan or credits. */
 export async function confirmPaymentOrder(
   orderId: string,
   adminUserId: string | null,
@@ -747,6 +763,7 @@ export async function confirmPaymentOrder(
   return markPaid.order;
 }
 
+/** Payments. Rejects an order and stores the admin note. */
 export async function rejectPaymentOrder(
   orderId: string,
   adminUserId: string,
@@ -780,6 +797,7 @@ export async function rejectPaymentOrder(
   return updated;
 }
 
+/** Payments. How many orders are still waiting. */
 export async function countOpenPayments() {
   return prisma.paymentOrder.count({
     where: { status: { in: [PaymentOrderStatus.SUBMITTED, PaymentOrderStatus.AWAITING_PAYMENT] } },

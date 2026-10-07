@@ -1,5 +1,6 @@
 import { parseBirrAmount, titleCase } from '../shared/provider-utils';
 
+/** Bank of Abyssinia. Fields read from a slip. */
 export type BoaReceipt = {
   reference: string;
   payerName: string;
@@ -18,6 +19,7 @@ type BoaApiResponse = {
   body?: Array<Record<string, string>>;
 };
 
+/** Bank of Abyssinia. FT number, or the id inside a slip link. */
 export function extractBoaReference(input: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(/cs\.bankofabyssinia\.com\/slip\/\?trx=([A-Z0-9]+)/i);
@@ -31,10 +33,12 @@ export function extractBoaReference(input: string): string | null {
   return null;
 }
 
+/** Bank of Abyssinia. True when the text is an FT number or a slip link. */
 export function isBoaReference(input: string): boolean {
   return extractBoaReference(input) != null;
 }
 
+/** Bank of Abyssinia. Last 5 account digits, from the slip link or `accountSuffix`. */
 export function resolveBoaSuffix(input: string, accountSuffix?: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(/cs\.bankofabyssinia\.com\/slip\/\?trx=([A-Z0-9]+)/i);
@@ -48,6 +52,7 @@ export function resolveBoaSuffix(input: string, accountSuffix?: string): string 
   return suffix.length >= 5 ? suffix.slice(-5) : suffix || null;
 }
 
+/** Bank of Abyssinia. Receipt fields from the slip API. */
 export function parseBoaApiResponse(data: BoaApiResponse, reference: string, suffix: string): BoaReceipt | null {
   if (!data?.header || data.header.status !== 'success' || !Array.isArray(data.body) || data.body.length === 0) {
     return null;

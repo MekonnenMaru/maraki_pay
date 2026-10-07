@@ -3,6 +3,7 @@ import { prisma } from '../../config/database';
 import { paginationMeta, parsePagination } from '../../shared/utils/pagination';
 import { parseOptionalDate } from '../../shared/utils/requestMeta';
 
+/** Audit. Records who changed what. */
 export async function writeAuditLog(input: {
   actorUserId?: string | null;
   action: AuditAction;
@@ -27,6 +28,7 @@ export async function writeAuditLog(input: {
   });
 }
 
+/** Audit. Paged audit rows. */
 export async function listAuditLogs(query: Record<string, unknown>) {
   const { page, limit, skip } = parsePagination(query, { limit: 30 });
   const from = parseOptionalDate(query.from);

@@ -1,5 +1,6 @@
 import { parseBirrAmount } from '../shared/provider-utils';
 
+/** CBE Birr. Fields read from a receipt PDF. */
 export type CbeBirrReceipt = {
   reference: string;
   receiptNumber: string;
@@ -17,6 +18,7 @@ export type CbeBirrReceipt = {
   paymentChannel: string;
 };
 
+/** CBE Birr. 10-character receipt number, or the id inside a receipt link. */
 export function extractCbeBirrReference(input: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(/[?&]TID=([A-Z0-9]+)/i);
@@ -27,10 +29,12 @@ export function extractCbeBirrReference(input: string): string | null {
   return null;
 }
 
+/** CBE Birr. True when the text is a receipt number or link. */
 export function isCbeBirrReference(input: string): boolean {
   return extractCbeBirrReference(input) != null;
 }
 
+/** CBE Birr. Payer phone rewritten to 251 format. */
 export function normalizeCbeBirrPhone(phone?: string): string | null {
   if (!phone) return null;
   const digits = phone.replace(/\D/g, '');
@@ -46,6 +50,7 @@ function extractValue(text: string, pattern: RegExp): string {
   return result.replace(/\n/g, ' ').replace(/\s{2,}/g, ' ');
 }
 
+/** CBE Birr. Receipt fields from the PDF. */
 export function parseCbeBirrPdfText(pdfText: string, receiptNumber: string): CbeBirrReceipt | null {
   const customerName = extractValue(
     pdfText,

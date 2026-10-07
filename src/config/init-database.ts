@@ -11,6 +11,7 @@ function assertSafeDatabaseName(name: string): string {
   return name;
 }
 
+/** Database. Creates the MySQL database when it is missing. */
 export async function ensureDatabaseExists(): Promise<void> {
   if (env.NODE_ENV === 'production') {
     // Managed MySQL (Plesk, remote host): database already exists; CREATE DATABASE often denied.
@@ -37,6 +38,7 @@ export async function ensureDatabaseExists(): Promise<void> {
   }
 }
 
+/** Database. Applies the Prisma schema. */
 export function syncDatabaseSchema(): void {
   const runPush =
     env.NODE_ENV !== 'production' || process.env.RUN_DB_PUSH === 'true' || process.env.RUN_DB_PUSH === '1';
@@ -71,6 +73,7 @@ export function syncDatabaseSchema(): void {
   }
 }
 
+/** Database. Creates the database, applies the schema, and seeds defaults. */
 export async function initDatabase(options: { seed?: boolean } = {}): Promise<void> {
   const shouldSeed = options.seed ?? env.NODE_ENV === 'development';
 

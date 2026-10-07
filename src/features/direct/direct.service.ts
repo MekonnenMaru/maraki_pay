@@ -1,9 +1,10 @@
 import { VerificationStatus } from '@prisma/client';
-import { detectProvider } from '../providers/providers';
+import { detectProvider } from '../providers/registry/registry';
 import { ProviderResult } from '../providers/provider.types';
 import { AppError } from '../../shared/utils/errors';
 import { verifyTransaction, VerifyContext } from '../verification/verification.service';
 
+/** Direct routes. Bank key used in the path, or `auto` when the registry should choose. */
 export type DirectProvider =
   | 'auto'
   | 'cbe'
@@ -13,6 +14,7 @@ export type DirectProvider =
   | 'cbebirr'
   | 'mpesa';
 
+/** Direct routes. Body fields for a flat verify call. */
 export interface DirectVerifyInput {
   reference: string;
   suffix?: string;
@@ -32,6 +34,7 @@ function resolveProviderKey(input: DirectVerifyInput): string {
   });
 }
 
+/** Direct routes. Flat success JSON. No `data` wrapper. */
 export function toDirectSuccessResponse(
   providerKey: string,
   reference: string,
@@ -82,12 +85,14 @@ export function toDirectSuccessResponse(
   return base;
 }
 
+/** Direct routes. Flat error JSON: `{ success: false, error }`. */
 export function toDirectErrorResponse(message: string, retryAfter?: number) {
   const body: Record<string, unknown> = { success: false, error: message };
   if (retryAfter) body.retryAfter = retryAfter;
   return body;
 }
 
+/** Direct routes. Runs one check and returns the flat body plus the HTTP status. */
 export async function verifyDirect(
   userId: string,
   input: DirectVerifyInput,

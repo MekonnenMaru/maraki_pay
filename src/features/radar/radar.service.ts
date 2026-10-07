@@ -3,6 +3,7 @@ import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { startOfDay, startOfMonth } from '../../shared/utils/requestMeta';
 import { getPurchasedTopUpThisMonth } from '../credits/credit.service';
 
+/** Radar. Daily cap, monthly cap, and whether checks are paused. */
 export type RadarSettingsInput = {
   radarDailyLimit?: string | number | null;
   radarMonthlyLimit?: string | number | null;
@@ -32,6 +33,7 @@ function isPausedFlag(value: unknown): boolean {
   return value === true || value === 'true' || value === 'on' || value === '1';
 }
 
+/** Radar. Caps and whether this account may verify right now. */
 export async function getRadarStatus(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -103,6 +105,7 @@ export async function getRadarStatus(userId: string) {
   };
 }
 
+/** Radar. Saves caps or pauses checks for one account. */
 export async function updateRadarSettings(userId: string, input: RadarSettingsInput) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) throw new ForbiddenError('Account is suspended');

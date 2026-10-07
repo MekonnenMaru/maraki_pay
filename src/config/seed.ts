@@ -3,6 +3,7 @@ import { PrismaClient, UserRole } from '@prisma/client';
 import { DEFAULT_PROVIDERS } from '../features/providers/provider.service';
 import { ensureCatalogDefaults } from '../features/catalog/catalog.service';
 
+/** Database. Creates the demo admin, demo user, banks, and plans. */
 export async function seedDatabase(client = new PrismaClient()) {
   await ensureCatalogDefaults(client);
   const { ensureSiteDefaults } = await import('../features/cms/cms.service');

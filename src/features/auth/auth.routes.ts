@@ -11,4 +11,5 @@ router.post('/login', validate(loginSchema), login);
 router.post('/logout', logout);
 router.get('/me', requireAuth, me);
 
+/** Auth API. Register, login, logout, and the current user under `/api/v1/auth`. */
 export default router;

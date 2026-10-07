@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { prisma } from '../../config/database';
 
+/** Direct routes. Requires `x-api-key` and attaches the key owner to the request. */
 export async function requireDirectApiKey(req: Request, res: Response, next: NextFunction) {
   const apiKey =
     (req.headers['x-api-key'] as string | undefined) ||

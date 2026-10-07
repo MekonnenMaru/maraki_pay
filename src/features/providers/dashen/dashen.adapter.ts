@@ -9,9 +9,14 @@ import {
   parseDashenReceiptPdfText,
 } from './dashen.parser';
 
+/** Dashen. Verifies a Dashen receipt number or receipt link. */
 export const dashenProvider: PaymentProviderAdapter = {
   code: 'DASHEN',
   name: 'Dashen Bank',
+  aliases: ['dashen'],
+  matches(reference: string) {
+    return isDashenReference(reference);
+  },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const reference = extractDashenReference(input.reference);
     if (!reference || !isDashenReference(input.reference)) {

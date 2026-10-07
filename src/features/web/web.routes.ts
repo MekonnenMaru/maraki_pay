@@ -93,4 +93,5 @@ router.post('/api-keys/:id/enable', requireWebAuth, enableApiKeyAction);
 router.post('/api-keys/:id/disable', requireWebAuth, disableApiKeyAction);
 router.post('/api-keys/:id/delete', requireWebAuth, deleteApiKeyAction);
 
+/** Pages. Public site, subscriber dashboard, and the admin area. */
 export default router;

@@ -4,6 +4,7 @@ import { prisma } from '../../config/database';
 import { UnauthorizedError } from '../../shared/utils/errors';
 import { verifyToken } from './auth.service';
 
+/** Auth. API routes. Requires a session token or an API key. */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   const apiKey = req.headers['x-api-key'] as string | undefined;
@@ -50,6 +51,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
+/** Auth. API routes. Requires an admin. */
 export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
   if (!req.user?.isActive || req.user.role !== 'ADMIN') {
     return next(new UnauthorizedError('Admin access required'));
@@ -57,6 +59,7 @@ export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
+/** Auth. API routes. Requires a subscriber account. */
 export function requireSubscriber(req: Request, _res: Response, next: NextFunction) {
   if (!req.user) {
     return next(new UnauthorizedError('Authentication required'));
@@ -67,6 +70,7 @@ export function requireSubscriber(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
+/** Auth. Attaches the user when a session exists, and continues either way. */
 export function optionalAuth(req: Request, _res: Response, next: NextFunction) {
   const token = req.cookies?.token;
   if (!token) return next();
@@ -85,6 +89,7 @@ export function optionalAuth(req: Request, _res: Response, next: NextFunction) {
   }
 }
 
+/** Auth. Pages. Sends guests to the login page. */
 export function requireWebAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.user) return res.redirect('/login');
   if (!req.user.isActive) {
@@ -94,6 +99,7 @@ export function requireWebAuth(req: Request, res: Response, next: NextFunction) 
   next();
 }
 
+/** Auth. Pages. Sends non-admins away from the admin area. */
 export function requireWebAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.user) return res.redirect('/login');
   if (!req.user.isActive || req.user.role !== 'ADMIN') {

@@ -1,3 +1,4 @@
+/** Telebirr. Fields read from a receipt page. */
 export type TelebirrReceipt = {
   reference: string;
   receiptUrl: string;
@@ -38,6 +39,7 @@ function parseBirrAmount(value: string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Telebirr. Payment date from the receipt page. */
 export function parseTelebirrPaymentDate(raw: string): Date | null {
   const match = raw.trim().match(/^(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
   if (!match) return null;
@@ -46,6 +48,7 @@ export function parseTelebirrPaymentDate(raw: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** Telebirr. 10-character code from an SMS, a receipt link, or the code itself. */
 export function extractTelebirrReference(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
@@ -75,6 +78,7 @@ export function extractTelebirrReference(input: string): string | null {
   return null;
 }
 
+/** Telebirr. Receipt fields from the Ethio Telecom receipt page. */
 export function parseTelebirrReceiptHtml(html: string, expectedReference: string): TelebirrReceipt | null {
   const reference = expectedReference.toUpperCase();
   if (!html.includes(reference)) return null;

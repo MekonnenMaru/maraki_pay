@@ -12,6 +12,7 @@ const storage = multer.diskStorage({
   },
 });
 
+/** Site content. Accepts one image upload from the admin form. */
 export const uploadSiteImage = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 },

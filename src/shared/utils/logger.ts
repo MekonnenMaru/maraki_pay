@@ -4,6 +4,7 @@ import { env } from '../../config/env';
 
 const isProduction = env.NODE_ENV === 'production';
 
+/** Log. Application logger. */
 export const logger = pino({
   level: isProduction ? 'info' : 'debug',
 

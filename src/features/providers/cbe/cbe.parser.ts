@@ -1,5 +1,6 @@
 import { titleCase, parseBirrAmount } from '../shared/provider-utils';
 
+/** CBE. Fields read from a CBE receipt. */
 export type CbeReceipt = {
   reference: string;
   payerName: string;
@@ -24,6 +25,7 @@ type CbeTransactionResponse = {
   paymentDetails?: string[];
 };
 
+/** CBE. Receipt from the newer JSON API. */
 export function parseCbeJsonReceipt(data: CbeTransactionResponse, token: string): CbeReceipt | null {
   const amount = parseBirrAmount(data.amountCredited ?? null);
   if (!amount || !data.debitAccountHolder || !data.creditAccountHolder) return null;
@@ -45,6 +47,7 @@ export function parseCbeJsonReceipt(data: CbeTransactionResponse, token: string)
   };
 }
 
+/** CBE. Receipt from the older PDF. */
 export function parseCbePdfText(rawText: string): CbeReceipt | null {
   const text = rawText.replace(/\s+/g, ' ').trim();
 

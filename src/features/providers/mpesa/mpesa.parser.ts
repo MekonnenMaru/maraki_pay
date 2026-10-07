@@ -1,5 +1,6 @@
 import { parseBirrAmount, titleCase } from '../shared/provider-utils';
 
+/** M-Pesa. Fields read from a receipt. */
 export type MpesaReceipt = {
   reference: string;
   receiptUrl: string;
@@ -16,6 +17,7 @@ export type MpesaReceipt = {
   receiptNo: string;
 };
 
+/** M-Pesa. Transaction number, or the id inside a receipt link. */
 export function extractMpesaReference(input: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(/trxNo=([A-Z0-9]+)/i);
@@ -26,6 +28,7 @@ export function extractMpesaReference(input: string): string | null {
   return null;
 }
 
+/** M-Pesa. True when the text looks like an M-Pesa transaction number. */
 export function isMpesaReference(input: string): boolean {
   const token = extractMpesaReference(input);
   if (!token) return false;
@@ -34,6 +37,7 @@ export function isMpesaReference(input: string): boolean {
   return token.length >= 8;
 }
 
+/** M-Pesa. Receipt fields from the PDF. */
 export function parseMpesaPdfText(rawText: string, expectedReference: string): MpesaReceipt | null {
   const text = rawText.replace(/\s+/g, ' ').trim();
 
@@ -104,6 +108,7 @@ type MpesaApiResponse = {
   base64Data?: string;
 };
 
+/** M-Pesa. Receipt fields from a JSON payload. */
 export function parseMpesaApiResponse(data: MpesaApiResponse): MpesaReceipt | null {
   if (data.responseCode !== '0' || !data.base64Data) return null;
   return null;

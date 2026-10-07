@@ -3,6 +3,7 @@ import { prisma } from '../../config/database';
 import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { logger } from '../../shared/utils/logger';
 
+/** Platform. Id of the single settings row. */
 export const PLATFORM_SETTINGS_ID = 'default';
 
 const DEFAULT_REGISTRATION_DISABLED_MESSAGE =
@@ -41,6 +42,7 @@ function platformClient() {
   return prisma.platformSettings;
 }
 
+/** Platform. Creates the settings row when it is missing. */
 export async function ensurePlatformSettings(): Promise<PlatformSettings> {
   try {
     const client = platformClient();
@@ -74,6 +76,7 @@ export async function ensurePlatformSettings(): Promise<PlatformSettings> {
   }
 }
 
+/** Platform. Registration and other site-wide settings. */
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   try {
     const client = platformClient();
@@ -88,6 +91,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   }
 }
 
+/** Platform. Opens or closes public registration. */
 export async function updatePlatformRegistration(input: Record<string, unknown>) {
   try {
     await ensurePlatformSettings();
@@ -121,6 +125,7 @@ export async function updatePlatformRegistration(input: Record<string, unknown>)
   }
 }
 
+/** Platform. Stops registration when an admin has closed it. */
 export async function assertRegistrationOpen() {
   const settings = await getPlatformSettings();
   if (settings.registrationEnabled) return settings;

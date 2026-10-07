@@ -1,18 +1,15 @@
 import { Prisma, VerificationStatus } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError } from '../../shared/utils/errors';
-import { getProviderAdapter } from '../providers/providers';
-import { extractTelebirrReference } from '../providers/telebirr/telebirr.parser';
+import { getProviderAdapter, normalizeProviderReference } from '../providers/registry/registry';
 import { getActiveProviderByCode } from '../providers/provider.service';
 
+/** Billing. Reference stored for a subscription or pack payment. */
 export function normalizeBillingReference(providerCode: string, rawReference: string): string {
-  const trimmed = String(rawReference || '').trim();
-  if (providerCode.toUpperCase() === 'TELEBIRR') {
-    return extractTelebirrReference(trimmed) ?? trimmed.toUpperCase();
-  }
-  return trimmed.toUpperCase();
+  return normalizeProviderReference(providerCode, rawReference);
 }
 
+/** Billing. Account number with spaces removed, for receiver comparison. */
 export function normalizeBillingAccount(value: string | null | undefined): string {
   return String(value || '')
     .replace(/\s+/g, '')
@@ -35,6 +32,7 @@ function amountMatchesOrder(orderAmountEtb: number, paidAmount: number | undefin
   return Math.abs(orderAmountEtb - paidAmount) <= 0.01;
 }
 
+/** Billing. What the checkout sends when it checks a customer payment. */
 export type BillingVerifyInput = {
   providerCode: string;
   reference: string;
@@ -44,6 +42,7 @@ export type BillingVerifyInput = {
   phoneNumber?: string;
 };
 
+/** Billing. Whether that payment matched the order. */
 export type BillingVerifyResult = {
   verified: boolean;
   reference: string;
@@ -55,6 +54,7 @@ export type BillingVerifyResult = {
   responseTimeMs: number;
 };
 
+/** Billing. Checks a customer transfer against the order amount and receiver. */
 export async function verifyPaymentForBilling(input: BillingVerifyInput): Promise<BillingVerifyResult> {
   const provider = await getActiveProviderByCode(input.providerCode);
   const reference = normalizeBillingReference(provider.code, input.reference);
@@ -126,6 +126,7 @@ export async function verifyPaymentForBilling(input: BillingVerifyInput): Promis
   };
 }
 
+/** Billing. Stored receipt for this bank and reference, if we already accepted it. */
 export async function findBillingReceipt(providerCode: string, reference: string) {
   const normalized = normalizeBillingReference(providerCode, reference);
   return prisma.billingPaymentReceipt.findUnique({
@@ -139,6 +140,7 @@ export async function findBillingReceipt(providerCode: string, reference: string
   });
 }
 
+/** Billing. Rejects a reference another order already used. */
 export async function assertBillingReferenceAvailable(
   providerCode: string,
   reference: string,
@@ -154,6 +156,7 @@ export async function assertBillingReferenceAvailable(
   }
 }
 
+/** Billing. Saves the receipt after an order is marked paid. */
 export async function registerBillingReceipt(params: {
   providerCode: string;
   reference: string;
@@ -188,6 +191,7 @@ export async function registerBillingReceipt(params: {
   }
 }
 
+/** Billing. Account suffix or phone derived from the merchant account on the order. */
 export function billingReceiverHints(accountNumber: string | null | undefined) {
   const normalized = normalizeBillingAccount(accountNumber);
   const digits = normalized.replace(/\D/g, '');

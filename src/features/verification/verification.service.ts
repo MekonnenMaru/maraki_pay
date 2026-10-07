@@ -5,8 +5,7 @@ import {
 } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError, ForbiddenError } from '../../shared/utils/errors';
-import { getProviderAdapter } from '../providers/providers';
-import { extractTelebirrReference } from '../providers/telebirr/telebirr.parser';
+import { getProviderAdapter, normalizeProviderReference } from '../providers/registry/registry';
 import { getActiveProviderByCode } from '../providers/provider.service';
 import { applyCreditChange, getPurchasedTopUpThisMonth } from '../credits/credit.service';
 import { ensureActiveSubscription } from '../subscription/subscription.service';
@@ -16,6 +15,7 @@ import { paginationMeta, parsePagination } from '../../shared/utils/pagination';
 import { parseOptionalDate, startOfDay, startOfMonth } from '../../shared/utils/requestMeta';
 import { VerifyInput } from './verification.schema';
 
+/** Verification. Who called, and whether this check is for a billing order. */
 export type VerifyContext = {
   apiKeyId?: string | null;
   endpoint?: string;
@@ -83,6 +83,7 @@ function buildRecheckWarning(
   };
 }
 
+/** Verification. Stored row shaped for the v1 `data` object. */
 export function formatVerification(record: {
   requestId: string;
   status: VerificationStatus;
@@ -129,6 +130,7 @@ export function formatVerification(record: {
   };
 }
 
+/** Verification. What `verifyTransaction` returns to the HTTP layer. */
 export type VerifyResult = ReturnType<typeof formatVerification> & {
   previouslyVerified?: boolean;
   firstVerifiedAt?: string | null;
@@ -182,18 +184,14 @@ async function assertQuota(userId: string) {
   return user;
 }
 
+/** Verification. Checks one payment, applies quota and risk, and stores the result. */
 export async function verifyTransaction(
   userId: string,
   input: VerifyInput,
   context: VerifyContext = {},
 ): Promise<VerifyResult> {
   const provider = await getActiveProviderByCode(input.provider);
-  let reference = input.reference.trim();
-  if (provider.code.toUpperCase() === 'TELEBIRR') {
-    reference = extractTelebirrReference(reference) ?? reference.toUpperCase();
-  } else {
-    reference = reference.toUpperCase();
-  }
+  const reference = normalizeProviderReference(provider.code, input.reference);
   const startedAt = Date.now();
 
   const existing = await prisma.verification.findUnique({
@@ -335,6 +333,7 @@ export async function verifyTransaction(
   return formatted;
 }
 
+/** Verification. Runs `verifyTransaction` for each item. */
 export async function batchVerify(userId: string, items: VerifyInput[], context: VerifyContext = {}) {
   const results = [];
   for (const item of items) {
@@ -387,6 +386,7 @@ const verificationListInclude = {
   provider: { select: { id: true, code: true, name: true } },
 } as const;
 
+/** Verification. Filtered log for the dashboard. */
 export async function listVerifications(query: Record<string, unknown>, userId?: string) {
   const { page, limit, skip } = parsePagination(query, { limit: 25 });
   const where = verificationWhere(query, userId);
@@ -410,10 +410,12 @@ export async function listVerifications(query: Record<string, unknown>, userId?:
   };
 }
 
+/** Verification. One account’s checks, newest first. */
 export async function getVerificationHistory(userId: string, page = 1, limit = 20) {
   return listVerifications({ page, limit }, userId);
 }
 
+/** Verification. One check owned by this account. */
 export async function getVerificationByRequestId(userId: string, requestId: string) {
   const record = await prisma.verification.findFirst({
     where: { requestId, userId },
@@ -428,6 +430,7 @@ export async function getVerificationByRequestId(userId: string, requestId: stri
   return record;
 }
 
+/** Verification. One check for the owner, or any check for an admin. */
 export async function getVerificationDetail(idOrRequestId: string, userId?: string) {
   const record = await prisma.verification.findFirst({
     where: {
@@ -450,6 +453,7 @@ export async function getVerificationDetail(idOrRequestId: string, userId?: stri
   };
 }
 
+/** Verification. Removes a stored check and writes an audit row. */
 export async function deleteVerification(
   id: string,
   opts: {

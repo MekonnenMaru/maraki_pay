@@ -1,16 +1,10 @@
 import { Request, Response } from 'express';
 import { verifyDirect, DirectProvider } from './direct.service';
-import { extractTelebirrReference } from '../providers/telebirr/telebirr.parser';
+import { prepareDirectReference } from '../providers/registry/registry';
 import { getRequestMeta } from '../../shared/utils/requestMeta';
 
 function normalizeReference(raw: string, provider?: DirectProvider): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return trimmed;
-  if (provider === 'telebirr' || provider === 'auto' || !provider) {
-    const extracted = extractTelebirrReference(trimmed);
-    if (extracted) return extracted;
-  }
-  return trimmed;
+  return prepareDirectReference(raw, provider);
 }
 
 function readBody(req: Request, provider?: DirectProvider) {
@@ -51,10 +45,12 @@ async function handleVerify(req: Request, res: Response, provider?: DirectProvid
   return res.status(result.status).json(result.body);
 }
 
+/** Direct routes. Liveness check. No API key. */
 export function health(_req: Request, res: Response) {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 }
 
+/** Direct routes. Lists the flat verify paths. */
 export function info(_req: Request, res: Response) {
   res.json({
     message: 'Verifier API is running',
@@ -73,30 +69,37 @@ export function info(_req: Request, res: Response) {
   });
 }
 
+/** Direct routes. `POST /verify`. Picks the bank from the reference shape. */
 export function verifyUniversal(req: Request, res: Response) {
   return handleVerify(req, res, 'auto');
 }
 
+/** Direct routes. `POST /verify-cbe`. */
 export function verifyCbe(req: Request, res: Response) {
   return handleVerify(req, res, 'cbe');
 }
 
+/** Direct routes. `POST /verify-telebirr`. */
 export function verifyTelebirr(req: Request, res: Response) {
   return handleVerify(req, res, 'telebirr');
 }
 
+/** Direct routes. `POST /verify-dashen`. */
 export function verifyDashen(req: Request, res: Response) {
   return handleVerify(req, res, 'dashen');
 }
 
+/** Direct routes. `POST /verify-abyssinia`. Bank of Abyssinia. */
 export function verifyAbyssinia(req: Request, res: Response) {
   return handleVerify(req, res, 'abyssinia');
 }
 
+/** Direct routes. `POST /verify-cbebirr`. */
 export function verifyCbeBirr(req: Request, res: Response) {
   return handleVerify(req, res, 'cbebirr');
 }
 
+/** Direct routes. `POST /verify-mpesa`. */
 export function verifyMpesa(req: Request, res: Response) {
   return handleVerify(req, res, 'mpesa');
 }

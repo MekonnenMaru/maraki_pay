@@ -11,20 +11,24 @@ import {
 
 const MS_PER_DAY = 86_400_000;
 
+/** Subscription. Date a number of days after another date. */
 export function addDays(from: Date, days: number): Date {
   return new Date(from.getTime() + days * MS_PER_DAY);
 }
 
+/** Subscription. True until the plan end date has passed. */
 export function isSubscriptionActive(planValidUntil: Date | null | undefined): boolean {
   if (!planValidUntil) return false;
   return planValidUntil.getTime() > Date.now();
 }
 
+/** Subscription. True for the free plan. */
 export async function isFreePlanCode(planCode: string): Promise<boolean> {
   const def = await getDefaultPlan();
   return planCode.trim().toUpperCase() === def.code;
 }
 
+/** Subscription. Plan, end date, and whether it is still active. */
 export type SubscriptionSnapshot = {
   plan: string;
   planValidUntil: Date | null;
@@ -33,6 +37,7 @@ export type SubscriptionSnapshot = {
   daysRemaining: number | null;
 };
 
+/** Subscription. Current plan for one account. */
 export async function getSubscriptionSnapshot(userId: string): Promise<SubscriptionSnapshot> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -84,6 +89,7 @@ export async function syncSubscriptionStatus(userId: string) {
   await downgradeToFreePlan(userId, { reason: 'subscription_expired' });
 }
 
+/** Subscription. Rejects a check when the paid plan has expired. */
 export async function ensureActiveSubscription(userId: string) {
   await syncSubscriptionStatus(userId);
 
@@ -102,6 +108,7 @@ export async function ensureActiveSubscription(userId: string) {
   }
 }
 
+/** Subscription. Moves an expired account back to the free plan. */
 export async function downgradeToFreePlan(
   userId: string,
   meta: { reason?: string; ipAddress?: string | null; userAgent?: string | null } = {},
@@ -132,6 +139,7 @@ export async function downgradeToFreePlan(
   });
 }
 
+/** Subscription. Subscriber chooses the free plan. */
 export async function switchToFreePlan(
   userId: string,
   meta: { ipAddress?: string | null; userAgent?: string | null } = {},
@@ -177,6 +185,7 @@ function computeValidUntil(
   return addDays(now, periodDays);
 }
 
+/** Subscription. Starts a paid plan after the order is confirmed. */
 export async function activatePlanSubscription(
   userId: string,
   planCode: string,

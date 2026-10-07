@@ -21,6 +21,7 @@ function keySelect() {
   } as const;
 }
 
+/** API keys. Stores only the hash. The full secret is returned once. */
 export async function createApiKey(
   userId: string,
   name: string,
@@ -71,6 +72,7 @@ export async function createApiKey(
   };
 }
 
+/** API keys. Keys owned by one account. */
 export async function listApiKeys(userId: string) {
   return prisma.apiKey.findMany({
     where: { userId },
@@ -79,6 +81,7 @@ export async function listApiKeys(userId: string) {
   });
 }
 
+/** API keys. Every account’s keys, for the admin list. */
 export async function listPlatformApiKeys(query: Record<string, unknown> = {}) {
   const { page, limit, skip } = parsePagination(query, { limit: 30 });
   const where: Prisma.ApiKeyWhereInput = {};
@@ -117,6 +120,7 @@ async function getOwnedKey(userId: string, keyId: string) {
   return key;
 }
 
+/** API keys. Locks one key. */
 export async function lockApiKey(
   userId: string,
   keyId: string,
@@ -142,6 +146,7 @@ export async function lockApiKey(
   return { message: 'API key locked' };
 }
 
+/** API keys. Enables one key. */
 export async function enableApiKey(
   userId: string,
   keyId: string,
@@ -164,6 +169,7 @@ export async function enableApiKey(
   return { message: 'API key enabled' };
 }
 
+/** API keys. Disables one key. */
 export async function disableApiKey(
   userId: string,
   keyId: string,
@@ -186,6 +192,7 @@ export async function disableApiKey(
   return { message: 'API key disabled' };
 }
 
+/** API keys. Deletes one key owned by this account. */
 export async function deleteApiKey(userId: string, keyId: string) {
   await getOwnedKey(userId, keyId);
   await prisma.apiKey.delete({ where: { id: keyId } });
@@ -197,6 +204,7 @@ export async function revokeApiKey(userId: string, keyId: string) {
   return disableApiKey(userId, keyId);
 }
 
+/** API keys. Word shown for a key status. */
 export function statusLabel(status: ApiKeyStatus): string {
   switch (status) {
     case ApiKeyStatus.ACTIVE:

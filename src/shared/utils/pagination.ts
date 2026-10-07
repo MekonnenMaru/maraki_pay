@@ -1,3 +1,4 @@
+/** Lists. Page and limit from a query string. */
 export function parsePagination(
   query: { page?: unknown; limit?: unknown },
   defaults: { page?: number; limit?: number; maxLimit?: number } = {},
@@ -9,6 +10,7 @@ export function parsePagination(
   return { page, limit, skip: (page - 1) * limit };
 }
 
+/** Lists. Page, limit, total, and page count for a response. */
 export function paginationMeta(page: number, limit: number, total: number) {
   const pages = Math.max(1, Math.ceil(total / limit));
   return { page, limit, total, pages };

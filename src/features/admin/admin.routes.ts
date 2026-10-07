@@ -116,4 +116,5 @@ router.get('/payments/:id', paymentDetailAdminPage);
 router.post('/payments/:id/confirm', confirmPaymentAction);
 router.post('/payments/:id/reject', rejectPaymentAction);
 
+/** Admin pages. Subscribers, banks, checks, plans, and payments. */
 export default router;

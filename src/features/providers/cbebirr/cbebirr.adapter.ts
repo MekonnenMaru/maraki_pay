@@ -9,9 +9,14 @@ import {
   parseCbeBirrPdfText,
 } from './cbebirr.parser';
 
+/** CBE Birr. Verifies a receipt number plus the payer phone in 251 format. */
 export const cbeBirrProvider: PaymentProviderAdapter = {
   code: 'CBE_BIRR',
   name: 'CBE Birr',
+  aliases: ['cbebirr', 'cbe_birr', 'cbe-birr'],
+  matches(reference: string) {
+    return isCbeBirrReference(reference);
+  },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const receiptNumber = extractCbeBirrReference(input.reference);
     if (!receiptNumber || !isCbeBirrReference(input.reference)) {

@@ -69,4 +69,5 @@ app.use('/api', apiLimiter, apiRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
+/** HTTP app. Pages, direct verify routes, and the v1 API. */
 export default app;

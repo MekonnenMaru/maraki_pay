@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+/** v1 verification. Body for one check: `provider`, `reference`, and the bank’s extra fields. */
 export const verifySchema = z.object({
   provider: z.string().min(2).max(40),
   reference: z.string().min(3).max(120),
@@ -13,8 +14,10 @@ export const verifySchema = z.object({
   phoneNumber: z.string().max(20).optional(),
 });
 
+/** v1 verification. Up to 50 checks in one call. */
 export const batchVerifySchema = z.object({
   items: z.array(verifySchema).min(1).max(50),
 });
 
+/** v1 verification. Parsed body of one check. */
 export type VerifyInput = z.infer<typeof verifySchema>;

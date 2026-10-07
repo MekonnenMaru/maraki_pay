@@ -23,4 +23,5 @@ router.post('/verify-abyssinia', requireDirectApiKey, verifyAbyssinia);
 router.post('/verify-cbebirr', requireDirectApiKey, verifyCbeBirr);
 router.post('/verify-mpesa', requireDirectApiKey, verifyMpesa);
 
+/** Direct routes. Flat JSON verify calls. The bank is the path: `/verify-cbe`, `/verify-telebirr`, and the rest. */
 export default router;

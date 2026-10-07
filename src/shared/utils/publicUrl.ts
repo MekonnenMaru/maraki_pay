@@ -32,6 +32,7 @@ export function isDocsPlaceholderHost(req: Request): boolean {
   return isLocalHost(req.get('host') ?? '');
 }
 
+/** Site URL. Origin of this request, used when `PUBLIC_APP_URL` is not set. */
 export function getRequestOrigin(req: Request): string {
   const proto = req.get('x-forwarded-proto') || req.protocol;
   return `${proto}://${req.get('host') ?? 'localhost'}`.replace(/\/$/, '');

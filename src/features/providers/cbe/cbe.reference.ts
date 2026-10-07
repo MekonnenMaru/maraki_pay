@@ -3,6 +3,7 @@ const NEW_CBE_TOKEN_REGEX = /^[A-Za-z0-9-]{15,40}$/;
 const LEGACY_CBE_REFERENCE_REGEX = /^FT[A-Z0-9]{10}$/i;
 const LEGACY_CBE_COMBINED_ID_REGEX = /^(FT[A-Z0-9]{10})(\d{8})$/i;
 
+/** CBE. Token from the newer CBE receipt link. */
 export function extractNewCbeToken(input: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(NEW_CBE_URL_REGEX);
@@ -13,6 +14,7 @@ export function extractNewCbeToken(input: string): string | null {
   return null;
 }
 
+/** CBE. FT number and 8-digit suffix already present in an older receipt link. */
 export function extractLegacyCbeUrlData(
   input: string,
 ): { reference: string; suffix: string } | null {
@@ -39,6 +41,7 @@ export function extractLegacyCbeUrlData(
   }
 }
 
+/** CBE. FT number, receipt token, or the id inside a CBE link. */
 export function extractCbeReference(input: string): string | null {
   const trimmed = input.trim();
   const legacy = extractLegacyCbeUrlData(trimmed);
@@ -56,10 +59,12 @@ export function extractCbeReference(input: string): string | null {
   return extractNewCbeToken(trimmed);
 }
 
+/** CBE. True when the text is an FT number or a CBE receipt link. */
 export function isCbeReference(input: string): boolean {
   return extractCbeReference(input) != null || extractNewCbeToken(input) != null;
 }
 
+/** CBE. Last 8 account digits, from the receipt link or `accountSuffix`. */
 export function resolveCbeSuffix(input: string, accountSuffix?: string): string | null {
   const legacy = extractLegacyCbeUrlData(input);
   if (legacy?.suffix) return legacy.suffix;

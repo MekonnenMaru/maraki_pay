@@ -8,9 +8,14 @@ import {
   resolveBoaSuffix,
 } from './boa.parser';
 
+/** Bank of Abyssinia. Verifies an FT number plus the last 5 digits of the account. */
 export const boaProvider: PaymentProviderAdapter = {
   code: 'BOA',
   name: 'Bank of Abyssinia',
+  aliases: ['boa', 'abyssinia'],
+  matches(reference: string) {
+    return isBoaReference(reference);
+  },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const reference = extractBoaReference(input.reference);
     if (!reference || !isBoaReference(input.reference)) {

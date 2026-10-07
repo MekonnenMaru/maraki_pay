@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { getProvider, listProviders, detectProvider } from './providers';
+import { getProvider, listProviders, detectProvider } from './registry/registry';
 
 describe('providers', () => {
   it('lists all providers', () => {

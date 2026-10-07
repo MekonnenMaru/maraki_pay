@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import { AppError } from '../utils/errors';
 import { logger } from '../utils/logger';
 
+/** HTTP. Turns a thrown error into a JSON or page response. */
 export function errorHandler(err: Error, req: Request, res: Response, _next: NextFunction) {
   const wantsHtml = !req.path.startsWith('/api') && req.accepts(['html', 'json']) === 'html';
 

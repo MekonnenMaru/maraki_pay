@@ -3,9 +3,14 @@ import { PaymentProviderAdapter, ProviderResult, VerificationInput } from '../pr
 import { fetchText } from '../shared/provider-utils';
 import { extractAwashReference, isAwashReference, parseAwashReceiptHtml } from './awash.parser';
 
+/** Awash. Verifies an Awash receipt id. There is no separate `/verify-awash` path. */
 export const awashProvider: PaymentProviderAdapter = {
   code: 'AWASH',
   name: 'Awash Bank',
+  aliases: ['awash'],
+  matches(reference: string) {
+    return isAwashReference(reference);
+  },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const receiptId = extractAwashReference(input.reference);
     if (!receiptId || !isAwashReference(input.reference)) {

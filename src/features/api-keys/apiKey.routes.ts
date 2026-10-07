@@ -21,4 +21,5 @@ router.post('/:id/enable', enable);
 router.post('/:id/disable', disable);
 router.delete('/:id', remove);
 
+/** API keys. Create, list, lock, and delete keys under `/api/v1/api-keys`. */
 export default router;

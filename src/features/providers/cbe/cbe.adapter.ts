@@ -103,9 +103,14 @@ async function verifyLegacyCbe(reference: string, suffix: string): Promise<Provi
   return toResult(receipt, 'cbe_legacy_pdf');
 }
 
+/** CBE. Verifies an FT number or a CBE receipt link. An FT number needs the last 8 account digits. */
 export const cbeProvider: PaymentProviderAdapter = {
   code: 'CBE',
   name: 'Commercial Bank of Ethiopia',
+  aliases: ['cbe'],
+  matches(reference: string) {
+    return isCbeReference(reference);
+  },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const ref = input.reference.trim();
     if (!isCbeReference(ref)) {

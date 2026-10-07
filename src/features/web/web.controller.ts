@@ -95,6 +95,7 @@ function subscriberLocals(req: Request, extra: Record<string, unknown> = {}) {
   };
 }
 
+/** Pages. Public homepage. */
 export async function home(req: Request, res: Response) {
   const [providers, site] = await Promise.all([
     listProvidersFromDb({ activeOnly: true }),
@@ -110,10 +111,12 @@ export async function home(req: Request, res: Response) {
   });
 }
 
+/** Pages. Sign-in form. */
 export function loginPage(_req: Request, res: Response) {
   res.render('pages/login', { title: 'Login', error: null, user: null });
 }
 
+/** Pages. Create-account form. */
 export async function registerPage(_req: Request, res: Response) {
   const { getPlatformSettings } = await import('../platform/platform.service');
   const platform = await getPlatformSettings();
@@ -126,6 +129,7 @@ export async function registerPage(_req: Request, res: Response) {
   });
 }
 
+/** Pages. Signs in and opens the dashboard. */
 export async function loginAction(req: Request, res: Response) {
   try {
     const result = await loginUser(req.body);
@@ -136,6 +140,7 @@ export async function loginAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. Creates an account and signs in. */
 export async function registerAction(req: Request, res: Response) {
   try {
     const result = await registerUser(req.body);
@@ -155,11 +160,13 @@ export async function registerAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. Signs out. */
 export function logoutAction(_req: Request, res: Response) {
   res.clearCookie('token');
   res.redirect('/');
 }
 
+/** Pages. Subscriber home. */
 export async function dashboard(req: Request, res: Response) {
   const [overview, quota, radar, packs, plans] = await Promise.all([
     getSubscriberOverview(req.user!.id),
@@ -184,6 +191,7 @@ export async function dashboard(req: Request, res: Response) {
   });
 }
 
+/** Pages. This account’s verification log. */
 export async function verificationsPage(req: Request, res: Response) {
   const profile = await getSubscriberProfile(req.user!.id);
   const [result, providers] = await Promise.all([
@@ -204,6 +212,7 @@ export async function verificationsPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. One verification check. */
 export async function verificationDetailPage(req: Request, res: Response) {
   const profile = await getSubscriberProfile(req.user!.id);
   const record = await getVerificationDetail(String(req.params.id), req.user!.id);
@@ -220,6 +229,7 @@ export async function verificationDetailPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Check detail for the dialog. */
 export async function verificationDetailModal(req: Request, res: Response) {
   try {
     const id = String(req.params.id);
@@ -236,6 +246,7 @@ export async function verificationDetailModal(req: Request, res: Response) {
   }
 }
 
+/** Pages. Deletes one of this account’s checks. */
 export async function deleteVerificationAction(req: Request, res: Response) {
   const back =
     typeof req.body.back === 'string' && req.body.back.startsWith('/') && !req.body.back.startsWith('//')
@@ -255,6 +266,7 @@ export async function deleteVerificationAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. This account’s API usage. */
 export async function usagePage(req: Request, res: Response) {
   const profile = await getSubscriberProfile(req.user!.id);
   const query = req.query as Record<string, unknown>;
@@ -283,6 +295,7 @@ export async function usagePage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Plan, credits, and payment history. */
 export async function subscriptionPage(req: Request, res: Response) {
   const userId = req.user!.id;
   const query = req.query as Record<string, unknown>;
@@ -335,6 +348,7 @@ export async function subscriptionPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Sends the old credits address to the subscription page. */
 export function creditsRedirect(req: Request, res: Response) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(req.query)) {
@@ -344,6 +358,7 @@ export function creditsRedirect(req: Request, res: Response) {
   return res.redirect(`/subscription?${params.toString()}`);
 }
 
+/** Pages. Sends the old payments address to the subscription page. */
 export function paymentsListRedirect(req: Request, res: Response) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(req.query)) {
@@ -353,6 +368,7 @@ export function paymentsListRedirect(req: Request, res: Response) {
   return res.redirect(`/subscription?${params.toString()}`);
 }
 
+/** Pages. Starts checkout for a credit pack. */
 export async function purchaseCreditsAction(req: Request, res: Response) {
   try {
     const packId = String(req.body.packId || '');
@@ -383,6 +399,7 @@ export async function purchaseCreditsAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. Daily and monthly verification caps. */
 export async function radarPage(req: Request, res: Response) {
   const [profile, radar, quota] = await Promise.all([
     getSubscriberProfile(req.user!.id),
@@ -403,6 +420,7 @@ export async function radarPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Saves Radar caps or pauses checks. */
 export async function radarAction(req: Request, res: Response) {
   try {
     await updateRadarSettings(req.user!.id, {
@@ -418,6 +436,7 @@ export async function radarAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. Saves the signed-in user’s name or email. */
 export async function profileAction(req: Request, res: Response) {
   const returnTo = safeReturnTo(req.body.returnTo);
   try {
@@ -432,6 +451,7 @@ export async function profileAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. Changes the signed-in user’s password. */
 export async function passwordAction(req: Request, res: Response) {
   const returnTo = safeReturnTo(req.body.returnTo);
   try {
@@ -454,10 +474,12 @@ export async function accountPage(_req: Request, res: Response) {
   return res.redirect('/radar');
 }
 
+/** Pages. Saves account settings. */
 export async function accountAction(req: Request, res: Response) {
   return profileAction(req, res);
 }
 
+/** Pages. Starts checkout for a different plan, or switches to free. */
 export async function changePlanAction(req: Request, res: Response) {
   try {
     const planCode = String(req.body.plan || '');
@@ -497,6 +519,7 @@ export async function changePlanAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. Manual verify form. */
 export async function verifyPage(req: Request, res: Response) {
   const [profile, providers] = await Promise.all([
     getSubscriberProfile(req.user!.id),
@@ -516,6 +539,7 @@ export async function verifyPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Runs one check from the form. */
 export async function verifyAction(req: Request, res: Response) {
   const wantsJson =
     req.get('X-Requested-With') === 'XMLHttpRequest' ||
@@ -635,10 +659,12 @@ async function renderApiKeysPage(
   });
 }
 
+/** Pages. This account’s API keys. */
 export async function apiKeysPage(req: Request, res: Response) {
   return renderApiKeysPage(req, res, {});
 }
 
+/** Pages. Creates a key and shows the secret once. */
 export async function generateApiKeyAction(req: Request, res: Response) {
   try {
     const meta = getRequestMeta(req);
@@ -655,6 +681,7 @@ export async function generateApiKeyAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. Creates a named API key. */
 export async function createApiKeyAction(req: Request, res: Response) {
   return generateApiKeyAction(req, res);
 }
@@ -669,6 +696,7 @@ async function keyActionRedirect(_req: Request, res: Response, action: () => Pro
   }
 }
 
+/** Pages. Locks one of this account’s keys. */
 export function lockApiKeyAction(req: Request, res: Response) {
   const meta = getRequestMeta(req);
   return keyActionRedirect(req, res, () =>
@@ -676,6 +704,7 @@ export function lockApiKeyAction(req: Request, res: Response) {
   );
 }
 
+/** Pages. Enables one of this account’s keys. */
 export function enableApiKeyAction(req: Request, res: Response) {
   const meta = getRequestMeta(req);
   return keyActionRedirect(req, res, () =>
@@ -683,6 +712,7 @@ export function enableApiKeyAction(req: Request, res: Response) {
   );
 }
 
+/** Pages. Disables one of this account’s keys. */
 export function disableApiKeyAction(req: Request, res: Response) {
   const meta = getRequestMeta(req);
   return keyActionRedirect(req, res, () =>
@@ -690,10 +720,12 @@ export function disableApiKeyAction(req: Request, res: Response) {
   );
 }
 
+/** Pages. Deletes one of this account’s keys. */
 export function deleteApiKeyAction(req: Request, res: Response) {
   return keyActionRedirect(req, res, () => deleteApiKey(req.user!.id, String(req.params.id)));
 }
 
+/** Pages. API documentation. */
 export async function docsPage(req: Request, res: Response) {
   const [providers, site] = await Promise.all([
     listProvidersFromDb({ activeOnly: true }),
@@ -739,6 +771,7 @@ export async function docsPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Plans and prices. */
 export async function pricingPage(req: Request, res: Response) {
   const [plans, packs, site] = await Promise.all([
     listPlans({ activeOnly: true, withTerms: true }),
@@ -762,6 +795,7 @@ export async function pricingPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Pay for a plan. */
 export async function checkoutPlanPage(req: Request, res: Response) {
   const profile = await getSubscriberProfile(req.user!.id);
   const planCode = String(req.params.code || '');
@@ -803,6 +837,7 @@ export async function checkoutPlanPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Pay for a credit pack. */
 export async function checkoutPackPage(req: Request, res: Response) {
   const profile = await getSubscriberProfile(req.user!.id);
   const packId = String(req.params.id || '');
@@ -832,6 +867,7 @@ export async function checkoutPackPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. One payment order for this account. */
 export async function paymentDetailPage(req: Request, res: Response) {
   const profile = await getSubscriberProfile(req.user!.id);
   const order = await getPaymentOrderForUser(String(req.params.id), req.user!.id);
@@ -847,6 +883,7 @@ export async function paymentDetailPage(req: Request, res: Response) {
   });
 }
 
+/** Pages. Submits the transaction number for an order. */
 export async function submitPaymentAction(req: Request, res: Response) {
   const id = String(req.params.id);
   try {
@@ -868,6 +905,7 @@ export async function submitPaymentAction(req: Request, res: Response) {
   }
 }
 
+/** Pages. Cancels an open order. */
 export async function cancelPaymentAction(req: Request, res: Response) {
   const id = String(req.params.id);
   try {

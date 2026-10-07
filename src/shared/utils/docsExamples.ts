@@ -22,6 +22,7 @@ export const DOCS_EXAMPLES = {
   smsDate: '01/01/2026 12:00:00',
 } as const;
 
+/** Docs. Values the documentation page renders, including this server’s base URL. */
 export function buildDocsContext(req: Request, providers: unknown[], site: unknown) {
   return {
     apiBase: getPublicAppUrl(req),

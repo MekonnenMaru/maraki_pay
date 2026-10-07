@@ -20,4 +20,5 @@ router.post('/verify/batch', validate(batchVerifySchema), verifyBatch);
 router.get('/verify/history', history);
 router.get('/verify/:requestId', getByRequestId);
 
+/** v1 verification. `POST /api/v1/verify` and the history routes. Result sits under `data`. */
 export default router;

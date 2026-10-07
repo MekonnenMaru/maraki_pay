@@ -13,10 +13,12 @@ export const PROVIDER_LOGOS: Record<string, string> = {
   KAAFI_EBIRR: '/img/providers/kaafiebirr.svg',
 };
 
+/** Providers. Logo path for one bank, or null. */
 export function getProviderLogoUrl(code: string): string | null {
   return PROVIDER_LOGOS[normalizeProviderCode(code)] ?? null;
 }
 
+/** Providers. Bank row plus its logo path. */
 export type ProviderWithLogo = {
   id: string;
   code: string;
@@ -24,6 +26,7 @@ export type ProviderWithLogo = {
   logoUrl: string | null;
 };
 
+/** Providers. Adds `logoUrl` onto each bank row. */
 export function attachProviderLogos<T extends { code: string }>(providers: T[]): Array<T & { logoUrl: string | null }> {
   return providers.map((provider) => ({
     ...provider,

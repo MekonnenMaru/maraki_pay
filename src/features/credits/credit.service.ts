@@ -18,6 +18,7 @@ type CreditChangeInput = {
   userAgent?: string | null;
 };
 
+/** Credits. Adds or removes credits and writes the ledger row. */
 export async function applyCreditChange(input: CreditChangeInput) {
   if (!Number.isInteger(input.amount) || input.amount === 0) {
     throw new AppError('Amount must be a non-zero integer', 400);
@@ -76,6 +77,7 @@ export async function applyCreditChange(input: CreditChangeInput) {
   return result;
 }
 
+/** Credits. Adds credits to an account. */
 export async function addCredits(
   userId: string,
   amount: number,
@@ -91,6 +93,7 @@ export async function addCredits(
   });
 }
 
+/** Credits. Removes credits from an account. */
 export async function removeCredits(
   userId: string,
   amount: number,
@@ -106,6 +109,7 @@ export async function removeCredits(
   });
 }
 
+/** Credits. Ledger rows, paged. */
 export async function listCreditTransactions(
   query: Record<string, unknown>,
   options: { userId?: string } = {},
@@ -181,6 +185,7 @@ export async function getPurchasedTopUpThisMonth(userId: string) {
   return result._sum.amount ?? 0;
 }
 
+/** Credits. How many checks this account has left this month. */
 export async function getQuotaStatus(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -219,6 +224,7 @@ export async function getQuotaStatus(userId: string) {
   };
 }
 
+/** Credits. Starts checkout for a credit pack. */
 export async function purchaseVerificationPack(
   userId: string,
   packId: string,
@@ -242,6 +248,7 @@ export async function purchaseVerificationPack(
   });
 }
 
+/** Credits. Starts checkout when a subscriber changes plan. */
 export async function changeOwnPlan(
   userId: string,
   planCode: string,

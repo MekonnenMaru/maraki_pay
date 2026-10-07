@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError } from '../../shared/utils/errors';
 
+/** Catalog. Fields for creating or editing a plan. */
 export type PlanInput = {
   code?: string;
   label?: string;
@@ -13,6 +14,7 @@ export type PlanInput = {
   isDefault?: string | boolean | null;
 };
 
+/** Catalog. Fields for a credit pack. */
 export type CreditPackInput = {
   label?: string;
   credits?: number | string;
@@ -41,11 +43,13 @@ function slugCode(value: string) {
     .slice(0, 40);
 }
 
+/** Catalog. Price text for a plan. */
 export function formatPlanPrice(priceEtb: number) {
   if (priceEtb <= 0) return '0 ETB';
   return `${priceEtb.toLocaleString()} ETB/mo`;
 }
 
+/** Catalog. Price text for a monthly or yearly term. */
 export function formatTermPrice(term: { priceEtb: number; label: string; periodDays: number }) {
   if (term.priceEtb <= 0) return '0 ETB';
   const suffix =
@@ -59,6 +63,7 @@ export function formatTermPrice(term: { priceEtb: number; label: string; periodD
   return `${term.priceEtb.toLocaleString()} ETB${suffix}`;
 }
 
+/** Catalog. Plans, optionally with their prices. */
 export async function listPlans(opts: { activeOnly?: boolean; withTerms?: boolean } = {}) {
   return prisma.plan.findMany({
     where: opts.activeOnly ? { isActive: true } : undefined,
@@ -69,6 +74,7 @@ export async function listPlans(opts: { activeOnly?: boolean; withTerms?: boolea
   });
 }
 
+/** Catalog. Prices for one plan. */
 export async function listPlanTerms(planId: string, opts: { activeOnly?: boolean } = {}) {
   return prisma.planTerm.findMany({
     where: {
@@ -79,6 +85,7 @@ export async function listPlanTerms(planId: string, opts: { activeOnly?: boolean
   });
 }
 
+/** Catalog. Every plan price. */
 export async function listAllPlanTerms() {
   return prisma.planTerm.findMany({
     include: { plan: { select: { id: true, code: true, label: true } } },
@@ -86,10 +93,12 @@ export async function listAllPlanTerms() {
   });
 }
 
+/** Catalog. One monthly or yearly price. */
 export async function getPlanTermById(id: string) {
   return prisma.planTerm.findUnique({ where: { id }, include: { plan: true } });
 }
 
+/** Catalog. One price that customers can still buy. */
 export async function requireActivePlanTerm(termId: string) {
   const term = await getPlanTermById(termId);
   if (!term || !term.isActive || !term.plan.isActive) {
@@ -98,6 +107,7 @@ export async function requireActivePlanTerm(termId: string) {
   return term;
 }
 
+/** Catalog. The price selected by default for a plan. */
 export async function getDefaultPlanTerm(planId: string) {
   const preferred = await prisma.planTerm.findFirst({
     where: { planId, isActive: true, isDefault: true },
@@ -110,6 +120,7 @@ export async function getDefaultPlanTerm(planId: string) {
   });
 }
 
+/** Catalog. Fields for a monthly or yearly price. */
 export type PlanTermInput = {
   code?: string;
   label?: string;
@@ -120,6 +131,7 @@ export type PlanTermInput = {
   isDefault?: string | boolean | null;
 };
 
+/** Catalog. Adds a price to a plan. */
 export async function createPlanTerm(planId: string, input: PlanTermInput) {
   const plan = await prisma.plan.findUnique({ where: { id: planId } });
   if (!plan) throw new AppError('Plan not found', 404);
@@ -149,6 +161,7 @@ export async function createPlanTerm(planId: string, input: PlanTermInput) {
   });
 }
 
+/** Catalog. Saves a plan price. */
 export async function updatePlanTerm(termId: string, input: PlanTermInput) {
   const term = await prisma.planTerm.findUnique({ where: { id: termId } });
   if (!term) throw new AppError('Term not found', 404);
@@ -174,6 +187,7 @@ export async function updatePlanTerm(termId: string, input: PlanTermInput) {
   });
 }
 
+/** Catalog. Deletes a plan price. */
 export async function deletePlanTerm(termId: string) {
   const term = await prisma.planTerm.findUnique({ where: { id: termId } });
   if (!term) throw new AppError('Term not found', 404);
@@ -187,6 +201,7 @@ export async function deletePlanTerm(termId: string) {
   return { ok: true };
 }
 
+/** Catalog. Price shown on a plan card. */
 export function planDisplayFromTerms(plan: { priceEtb: number; terms?: { priceEtb: number; label: string; periodDays: number; isDefault?: boolean }[] }) {
   const terms = plan.terms ?? [];
   const pick = terms.find((t) => t.isDefault) ?? terms[0];
@@ -194,6 +209,7 @@ export function planDisplayFromTerms(plan: { priceEtb: number; terms?: { priceEt
   return formatPlanPrice(plan.priceEtb);
 }
 
+/** Catalog. Enough of a price to compare monthly and yearly. */
 export type PlanTermLike = {
   id: string;
   code: string;
@@ -203,6 +219,7 @@ export type PlanTermLike = {
   isDefault?: boolean;
 };
 
+/** Catalog. Monthly or yearly price on a plan. */
 export function pickPlanTermForPeriod(
   terms: PlanTermLike[] | undefined,
   period: 'monthly' | 'yearly',
@@ -217,6 +234,7 @@ export function pickPlanTermForPeriod(
   return byDays ?? null;
 }
 
+/** Catalog. Percent and birr saved by paying yearly. */
 export type YearlySavingsBreakdown = { percent: number; etbSaved: number };
 
 /** Compare 12× monthly vs yearly term price. */
@@ -245,20 +263,24 @@ export function yearlySavingsPercent(monthly: PlanTermLike | null, yearly: PlanT
   return yearlySavingsBreakdown(monthly, yearly)?.percent ?? null;
 }
 
+/** Catalog. Sentence for the yearly savings on the pricing page. */
 export function formatYearlySavingsOffer(monthly: PlanTermLike | null, yearly: PlanTermLike | null): string | null {
   const savings = yearlySavingsBreakdown(monthly, yearly);
   if (!savings) return null;
   return `Save ${savings.percent}% (${savings.etbSaved.toLocaleString()} ETB) with yearly billing`;
 }
 
+/** Catalog. One plan by its code. */
 export async function getPlanByCode(code: string) {
   return prisma.plan.findUnique({ where: { code: code.trim().toUpperCase() } });
 }
 
+/** Catalog. One plan by id. */
 export async function getPlanById(id: string) {
   return prisma.plan.findUnique({ where: { id } });
 }
 
+/** Catalog. Plan assigned to a new account. */
 export async function getDefaultPlan() {
   const preferred = await prisma.plan.findFirst({
     where: { isDefault: true, isActive: true },
@@ -273,12 +295,14 @@ export async function getDefaultPlan() {
   return fallback;
 }
 
+/** Catalog. Plan that customers can still buy. */
 export async function requireActivePlan(code: string) {
   const plan = await getPlanByCode(code);
   if (!plan || !plan.isActive) throw new AppError('Plan not found or inactive', 404);
   return plan;
 }
 
+/** Catalog. Adds a plan. */
 export async function createPlan(input: PlanInput) {
   const label = String(input.label || '').trim();
   if (label.length < 2) throw new AppError('Plan name is required', 400);
@@ -313,6 +337,7 @@ export async function createPlan(input: PlanInput) {
   });
 }
 
+/** Catalog. Saves a plan. */
 export async function updatePlan(id: string, input: PlanInput) {
   const plan = await prisma.plan.findUnique({ where: { id } });
   if (!plan) throw new AppError('Plan not found', 404);
@@ -365,6 +390,7 @@ export async function updatePlan(id: string, input: PlanInput) {
   return updated;
 }
 
+/** Catalog. Deletes a plan that nobody is using. */
 export async function deletePlan(id: string) {
   const plan = await prisma.plan.findUnique({ where: { id } });
   if (!plan) throw new AppError('Plan not found', 404);
@@ -379,6 +405,7 @@ export async function deletePlan(id: string) {
   return { ok: true };
 }
 
+/** Catalog. Credit packs. */
 export async function listCreditPacks(opts: { activeOnly?: boolean } = {}) {
   return prisma.creditPack.findMany({
     where: opts.activeOnly ? { isActive: true } : undefined,
@@ -386,16 +413,19 @@ export async function listCreditPacks(opts: { activeOnly?: boolean } = {}) {
   });
 }
 
+/** Catalog. One credit pack. */
 export async function getCreditPackById(id: string) {
   return prisma.creditPack.findUnique({ where: { id } });
 }
 
+/** Catalog. Pack that customers can still buy. */
 export async function requireActiveCreditPack(id: string) {
   const pack = await getCreditPackById(id);
   if (!pack || !pack.isActive) throw new AppError('Credit pack not found or inactive', 404);
   return pack;
 }
 
+/** Catalog. Adds a credit pack. */
 export async function createCreditPack(input: CreditPackInput) {
   const label = String(input.label || '').trim();
   if (label.length < 2) throw new AppError('Pack label is required', 400);
@@ -409,6 +439,7 @@ export async function createCreditPack(input: CreditPackInput) {
   });
 }
 
+/** Catalog. Saves a credit pack. */
 export async function updateCreditPack(id: string, input: CreditPackInput) {
   const pack = await prisma.creditPack.findUnique({ where: { id } });
   if (!pack) throw new AppError('Credit pack not found', 404);
@@ -425,6 +456,7 @@ export async function updateCreditPack(id: string, input: CreditPackInput) {
   });
 }
 
+/** Catalog. Deletes a credit pack. */
 export async function deleteCreditPack(id: string) {
   const pack = await prisma.creditPack.findUnique({ where: { id } });
   if (!pack) throw new AppError('Credit pack not found', 404);
@@ -487,6 +519,7 @@ export async function ensureCatalogDefaults(client = prisma) {
   }
 }
 
+/** Catalog. Sort position used to tell a higher plan from a lower one. */
 export function planRankValue(sortOrder: number) {
   return sortOrder;
 }

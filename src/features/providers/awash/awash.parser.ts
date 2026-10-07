@@ -1,5 +1,6 @@
 import { parseBirrAmount, readLabelValue, titleCase } from '../shared/provider-utils';
 
+/** Awash. Fields read from a receipt page. */
 export type AwashReceipt = {
   reference: string;
   receiptUrl: string;
@@ -12,6 +13,7 @@ export type AwashReceipt = {
   transactionDate: Date | null;
 };
 
+/** Awash. Receipt id, or the path of an Awash receipt link. */
 export function extractAwashReference(input: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(/awashpay\.awashbank\.com(?::\d+)?\/(.+)/i);
@@ -22,6 +24,7 @@ export function extractAwashReference(input: string): string | null {
   return null;
 }
 
+/** Awash. True when the text is an Awash receipt id or link. */
 export function isAwashReference(input: string): boolean {
   return extractAwashReference(input) != null;
 }
@@ -35,6 +38,7 @@ function readHtmlRowValue(html: string, label: string): string | null {
   return match?.[1]?.replace(/\s+/g, ' ').trim() || null;
 }
 
+/** Awash. Receipt fields from the HTML page. */
 export function parseAwashReceiptHtml(html: string, receiptId: string): AwashReceipt | null {
   const payerName =
     readHtmlRowValue(html, 'Sender Name') ??

@@ -89,6 +89,7 @@ function planLabelFn(plans: Awaited<ReturnType<typeof listPlans>>) {
   return (code: string) => map.get(code) ?? code;
 }
 
+/** Admin. Home counts and recent activity. */
 export async function overview(req: Request, res: Response) {
   const data = await getAdminOverview();
   res.render('pages/admin/overview', {
@@ -102,6 +103,7 @@ export async function overview(req: Request, res: Response) {
   });
 }
 
+/** Admin. Subscriber list. */
 export async function usersPage(req: Request, res: Response) {
   const [result, plans] = await Promise.all([
     listUsers(req.query as Record<string, unknown>),
@@ -121,6 +123,7 @@ export async function usersPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. One subscriber. */
 export async function userDetailPage(req: Request, res: Response) {
   const [detail, plans] = await Promise.all([
     getUserDetail(String(req.params.id)),
@@ -143,6 +146,7 @@ export async function userDetailPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Form for editing a subscriber. */
 export async function userEditPage(req: Request, res: Response) {
   const [detail, plans] = await Promise.all([
     getUserDetail(String(req.params.id)),
@@ -170,6 +174,7 @@ async function adminAction(_req: Request, res: Response, path: string, action: (
   }
 }
 
+/** Admin. Saves a subscriber edit. */
 export function updateUserAction(req: Request, res: Response) {
   const id = String(req.params.id);
   return adminAction(req, res, `/admin/users/${id}`, () =>
@@ -181,12 +186,14 @@ export function updateUserAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Pauses or restores a subscriber. */
 export function toggleUserAction(req: Request, res: Response) {
   const id = String(req.params.id);
   const back = typeof req.body.back === 'string' ? req.body.back : `/admin/users/${id}`;
   return adminAction(req, res, back, () => toggleUserActive(id, actor(req)));
 }
 
+/** Admin. Changes the plan on a subscriber. */
 export function updatePlanAction(req: Request, res: Response) {
   const id = String(req.params.id);
   const back = typeof req.body.back === 'string' ? req.body.back : `/admin/users/${id}`;
@@ -195,6 +202,7 @@ export function updatePlanAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Adds verification credits to a subscriber. */
 export function addCreditsAction(req: Request, res: Response) {
   const id = String(req.params.id);
   const back = typeof req.body.back === 'string' ? req.body.back : `/admin/users/${id}`;
@@ -208,6 +216,7 @@ export function addCreditsAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Removes verification credits from a subscriber. */
 export function removeCreditsAction(req: Request, res: Response) {
   const id = String(req.params.id);
   const back = typeof req.body.back === 'string' ? req.body.back : `/admin/users/${id}`;
@@ -220,6 +229,7 @@ export function removeCreditsAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Banks stored in the database. */
 export async function providersPage(req: Request, res: Response) {
   const providers = await listProvidersFromDb();
   res.render('pages/admin/providers', {
@@ -233,6 +243,7 @@ export async function providersPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Adds a bank row. */
 export function createProviderAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/providers', () =>
     createProvider({
@@ -244,6 +255,7 @@ export function createProviderAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Saves a bank name, priority, or timeout. */
 export function updateProviderAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/providers', () =>
     updateProvider(String(req.params.id), {
@@ -254,6 +266,7 @@ export function updateProviderAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Turns a bank on or off. */
 export function toggleProviderAction(req: Request, res: Response) {
   const enable = req.body.enable === 'true' || req.body.enable === '1';
   return adminAction(req, res, '/admin/providers', () =>
@@ -261,6 +274,7 @@ export function toggleProviderAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Every verification check. */
 export async function verificationsPage(req: Request, res: Response) {
   const [result, providers] = await Promise.all([
     listVerifications(req.query as Record<string, unknown>),
@@ -279,6 +293,7 @@ export async function verificationsPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. One verification check. */
 export async function verificationDetailPage(req: Request, res: Response) {
   const record = await getVerificationDetail(String(req.params.id));
   res.render('pages/admin/verification-detail', {
@@ -292,6 +307,7 @@ export async function verificationDetailPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Check detail for the dialog. */
 export async function verificationDetailModal(req: Request, res: Response) {
   try {
     const id = String(req.params.id);
@@ -308,6 +324,7 @@ export async function verificationDetailModal(req: Request, res: Response) {
   }
 }
 
+/** Admin. Deletes a stored check. */
 export function deleteVerificationAction(req: Request, res: Response) {
   const id = String(req.params.id);
   const back =
@@ -319,6 +336,7 @@ export function deleteVerificationAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. API usage across accounts. */
 export async function usagePage(req: Request, res: Response) {
   const query = req.query as Record<string, unknown>;
   const [analytics, requestLog] = await Promise.all([
@@ -341,6 +359,7 @@ export async function usagePage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Credit ledger. */
 export async function creditsPage(req: Request, res: Response) {
   const result = await listCreditTransactions(req.query as Record<string, unknown>);
   const users = await listUsers({ limit: 100 });
@@ -357,6 +376,7 @@ export async function creditsPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Adds or removes credits on any account. */
 export function platformCreditAction(req: Request, res: Response) {
   const userId = String(req.body.userId || '');
   const amount = Number(req.body.amount);
@@ -376,6 +396,7 @@ export function platformCreditAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Every API key. */
 export async function apiKeysPage(req: Request, res: Response) {
   const result = await listPlatformApiKeys(req.query as Record<string, unknown>);
   res.render('pages/admin/api-keys', {
@@ -390,21 +411,25 @@ export async function apiKeysPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Locks an API key. */
 export function lockKeyAction(req: Request, res: Response) {
   const back = typeof req.body.back === 'string' ? req.body.back : '/admin/api-keys';
   return adminAction(req, res, back, () => adminLockKey(String(req.params.id), actor(req)));
 }
 
+/** Admin. Enables an API key. */
 export function enableKeyAction(req: Request, res: Response) {
   const back = typeof req.body.back === 'string' ? req.body.back : '/admin/api-keys';
   return adminAction(req, res, back, () => adminEnableKey(String(req.params.id), actor(req)));
 }
 
+/** Admin. Disables an API key. */
 export function disableKeyAction(req: Request, res: Response) {
   const back = typeof req.body.back === 'string' ? req.body.back : '/admin/api-keys';
   return adminAction(req, res, back, () => adminDisableKey(String(req.params.id), actor(req)));
 }
 
+/** Admin. Audit log. */
 export async function auditPage(req: Request, res: Response) {
   const result = await listAuditLogs(req.query as Record<string, unknown>);
   res.render('pages/admin/audit', {
@@ -419,6 +444,7 @@ export async function auditPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Webhook deliveries. */
 export async function webhooksPage(req: Request, res: Response) {
   const result = await listWebhookEvents(req.query as Record<string, unknown>);
   res.render('pages/admin/webhooks', {
@@ -432,6 +458,7 @@ export async function webhooksPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. One webhook delivery. */
 export async function webhookDetailPage(req: Request, res: Response) {
   const event = await getWebhookEvent(String(req.params.id));
   res.render('pages/admin/webhook-detail', {
@@ -445,6 +472,7 @@ export async function webhookDetailPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Plans, credit packs, and registration. */
 export async function settingsPage(req: Request, res: Response) {
   const { getPlatformSettings } = await import('../platform/platform.service');
   const [profile, plans, packs, planTerms, defaultPlan, platform] = await Promise.all([
@@ -480,6 +508,7 @@ export async function settingsPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Opens or closes public registration. */
 export function updateRegistrationSettingsAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings', async () => {
     const { updatePlatformRegistration } = await import('../platform/platform.service');
@@ -487,6 +516,7 @@ export function updateRegistrationSettingsAction(req: Request, res: Response) {
   });
 }
 
+/** Admin. Adds a plan. */
 export function createPlanAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=plans', () =>
     createPlan({
@@ -497,6 +527,7 @@ export function createPlanAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Saves a plan. */
 export function updatePlanCatalogAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=plans', () =>
     updatePlan(String(req.params.id), {
@@ -507,10 +538,12 @@ export function updatePlanCatalogAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Deletes a plan. */
 export function deletePlanAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=plans', () => deletePlan(String(req.params.id)));
 }
 
+/** Admin. Adds a monthly or yearly price. */
 export function createPlanTermAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=terms', () =>
     createPlanTerm(String(req.params.planId), {
@@ -521,6 +554,7 @@ export function createPlanTermAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Saves a plan price. */
 export function updatePlanTermAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=terms', () =>
     updatePlanTerm(String(req.params.id), {
@@ -531,10 +565,12 @@ export function updatePlanTermAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Deletes a plan price. */
 export function deletePlanTermAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=terms', () => deletePlanTerm(String(req.params.id)));
 }
 
+/** Admin. Adds a credit pack. */
 export function createPackAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=packs', () =>
     createCreditPack({
@@ -544,6 +580,7 @@ export function createPackAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Saves a credit pack. */
 export function updatePackAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=packs', () =>
     updateCreditPack(String(req.params.id), {
@@ -553,10 +590,12 @@ export function updatePackAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Deletes a credit pack. */
 export function deletePackAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/settings?tab=packs', () => deleteCreditPack(String(req.params.id)));
 }
 
+/** Admin. Homepage text and images. */
 export async function globalPage(req: Request, res: Response) {
   const [site, media] = await Promise.all([getSiteContent(), listSiteMedia()]);
   res.render('pages/admin/global-page', {
@@ -571,10 +610,12 @@ export async function globalPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Saves homepage text. */
 export function updateGlobalPageAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/global-page', () => updateSiteContent(req.body));
 }
 
+/** Admin. Uploads an image for the site. */
 export async function uploadGlobalMediaAction(req: Request, res: Response) {
   try {
     const file = req.file;
@@ -598,24 +639,29 @@ export async function uploadGlobalMediaAction(req: Request, res: Response) {
   }
 }
 
+/** Admin. Deletes an uploaded image. */
 export function deleteGlobalMediaAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/global-page', () => deleteSiteMedia(String(req.params.id)));
 }
 
+/** Admin. Chooses the homepage photo. */
 export function setHeroImageAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/global-page', () =>
     updateSiteContent({ heroImageUrl: String(req.body.url || '') }),
   );
 }
 
+/** Admin. Sends the old payment-methods address to settings. */
 export function paymentMethodsRedirect(_req: Request, res: Response) {
   return res.redirect('/admin/payments?tab=methods');
 }
 
+/** Admin. Adds a way customers can pay. */
 export function createPaymentMethodAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/payments?tab=methods', () => createPaymentMethod(req.body));
 }
 
+/** Admin. Saves a payment method. */
 export function updatePaymentMethodAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/payments?tab=methods', () =>
     updatePaymentMethod(String(req.params.id), {
@@ -625,12 +671,14 @@ export function updatePaymentMethodAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Deletes a payment method. */
 export function deletePaymentMethodAction(req: Request, res: Response) {
   return adminAction(req, res, '/admin/payments?tab=methods', () =>
     deletePaymentMethod(String(req.params.id)),
   );
 }
 
+/** Admin. Payment orders. */
 export async function paymentsPage(req: Request, res: Response) {
   const [result, openCount, methods, providers] = await Promise.all([
     listAdminPaymentOrders(req.query as Record<string, unknown>),
@@ -654,6 +702,7 @@ export async function paymentsPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. One payment order. */
 export async function paymentDetailAdminPage(req: Request, res: Response) {
   const order = await getPaymentOrderAdmin(String(req.params.id));
   res.render('pages/admin/payment-detail', {
@@ -667,6 +716,7 @@ export async function paymentDetailAdminPage(req: Request, res: Response) {
   });
 }
 
+/** Admin. Marks an order paid. */
 export function confirmPaymentAction(req: Request, res: Response) {
   const id = String(req.params.id);
   return adminAction(req, res, `/admin/payments/${id}`, () =>
@@ -674,6 +724,7 @@ export function confirmPaymentAction(req: Request, res: Response) {
   );
 }
 
+/** Admin. Rejects an order. */
 export function rejectPaymentAction(req: Request, res: Response) {
   const id = String(req.params.id);
   return adminAction(req, res, `/admin/payments/${id}`, () =>

@@ -4,6 +4,7 @@ import { PrismaClient, type SiteContent } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError } from '../../shared/utils/errors';
 
+/** Site content. Id of the single homepage row. */
 export const SITE_CONTENT_ID = 'default';
 
 /** High-quality samples for the marketing page media library. */
@@ -42,6 +43,7 @@ export const SAMPLE_SITE_IMAGES = [
   },
 ] as const;
 
+/** Site content. Headline, text, and image used until an admin edits them. */
 export const DEFAULT_SITE_CONTENT = {
   brandName: 'Maraki Pay',
   brandMark: 'MP',
@@ -82,6 +84,7 @@ function bool(value: unknown, fallback: boolean) {
   return value === true || value === 'true' || value === 'on' || value === '1';
 }
 
+/** Site content. Fills the homepage row when it is missing. */
 export async function ensureSiteDefaults(client: PrismaClient | typeof prisma = prisma) {
   const existing = await client.siteContent.findUnique({ where: { id: SITE_CONTENT_ID } });
   if (!existing) {
@@ -157,14 +160,17 @@ export async function ensureSampleMedia(client: PrismaClient | typeof prisma = p
   }
 }
 
+/** Site content. Homepage text and images. */
 export async function getSiteContent(): Promise<SiteContent> {
   const row = await prisma.siteContent.findUnique({ where: { id: SITE_CONTENT_ID } });
   if (row) return row;
   return ensureSiteDefaults();
 }
 
+/** Site content. Fields an admin can save. */
 export type SiteContentInput = Record<string, unknown>;
 
+/** Site content. Saves homepage text and images. */
 export async function updateSiteContent(input: SiteContentInput) {
   await ensureSiteDefaults();
   const current = await getSiteContent();
@@ -205,10 +211,12 @@ export async function updateSiteContent(input: SiteContentInput) {
   });
 }
 
+/** Site content. Uploaded images. */
 export async function listSiteMedia() {
   return prisma.siteMedia.findMany({ orderBy: { createdAt: 'desc' } });
 }
 
+/** Site content. Stores an uploaded image. */
 export async function createSiteMedia(input: {
   filename: string;
   originalName: string;
@@ -229,6 +237,7 @@ export async function createSiteMedia(input: {
   });
 }
 
+/** Site content. Deletes an uploaded image. */
 export async function deleteSiteMedia(id: string) {
   const media = await prisma.siteMedia.findUnique({ where: { id } });
   if (!media) throw new AppError('Media not found', 404);
@@ -254,6 +263,7 @@ export async function deleteSiteMedia(id: string) {
   return media;
 }
 
+/** Site content. Folder where uploaded images are saved. */
 export function uploadsDir() {
   const dir = path.join(process.cwd(), 'public', 'uploads');
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });

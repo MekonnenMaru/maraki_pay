@@ -9,9 +9,14 @@ import {
   parseMpesaPdfText,
 } from './mpesa.parser';
 
+/** M-Pesa. Verifies a transaction number. */
 export const mpesaProvider: PaymentProviderAdapter = {
   code: 'MPESA',
   name: 'M-Pesa',
+  aliases: ['mpesa'],
+  matches(reference: string) {
+    return isMpesaReference(reference);
+  },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const reference = extractMpesaReference(input.reference);
     if (!reference || !isMpesaReference(input.reference)) {

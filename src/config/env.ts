@@ -51,6 +51,7 @@ const databaseUrl =
   config.DATABASE_URL ||
   `mysql://${config.MYSQL_USER}:${encodeURIComponent(config.MYSQL_PASSWORD)}@${config.MYSQL_HOST}:${config.MYSQL_PORT}/${config.MYSQL_NAME}`;
 
+/** Config. Environment values read at startup. */
 export const env = {
   ...config,
   DATABASE_URL: databaseUrl,

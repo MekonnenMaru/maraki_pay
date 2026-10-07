@@ -16,6 +16,7 @@ type ActorMeta = {
   userAgent?: string | null;
 };
 
+/** Admin. Counts for the admin home. */
 export async function getAdminOverview() {
   const today = startOfDay();
   const monthStart = startOfMonth();
@@ -177,6 +178,7 @@ export async function getAdminStats() {
   return overview.stats;
 }
 
+/** Admin. Subscribers, with search and paging. */
 export async function listUsers(query: Record<string, unknown> = {}) {
   const { page, limit, skip } = parsePagination(query, { limit: 25 });
   const where: Prisma.UserWhereInput = { role: UserRole.USER };
@@ -226,11 +228,13 @@ export async function listUsers(query: Record<string, unknown> = {}) {
   };
 }
 
+/** Admin. Every subscriber, for pickers. */
 export async function listAllUsers() {
   const result = await listUsers({ limit: 100 });
   return result.items;
 }
 
+/** Admin. One subscriber, with plan, credits, and recent checks. */
 export async function getUserDetail(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -300,6 +304,7 @@ export async function getUserDetail(userId: string) {
   };
 }
 
+/** Admin. Saves a subscriber name, email, or role. */
 export async function adminUpdateUser(
   userId: string,
   input: { name?: string; email?: string; isActive?: boolean },
@@ -331,6 +336,7 @@ export async function adminUpdateUser(
   return updated;
 }
 
+/** Admin. Every API key. */
 export async function listAllApiKeys() {
   return prisma.apiKey.findMany({
     select: {
@@ -348,6 +354,7 @@ export async function listAllApiKeys() {
   });
 }
 
+/** Admin. Moves a subscriber onto a plan. */
 export async function updateUserPlan(userId: string, planCode: string, actor?: ActorMeta) {
   const planConfig = await requireActivePlan(planCode);
   const defaultPlan = await getDefaultPlan();
@@ -382,6 +389,7 @@ export async function updateUserPlan(userId: string, planCode: string, actor?: A
   return updated;
 }
 
+/** Admin. Pauses or restores a subscriber. */
 export async function toggleUserActive(userId: string, actor?: ActorMeta) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new AppError('User not found', 404);
@@ -407,30 +415,35 @@ export async function toggleUserActive(userId: string, actor?: ActorMeta) {
   return updated;
 }
 
+/** Admin. Locks an API key. */
 export async function adminLockKey(keyId: string, actor?: ActorMeta) {
   const key = await prisma.apiKey.findUnique({ where: { id: keyId } });
   if (!key) throw new AppError('API key not found', 404);
   return lockApiKey(key.userId, keyId, actor);
 }
 
+/** Admin. Enables an API key. */
 export async function adminEnableKey(keyId: string, actor?: ActorMeta) {
   const key = await prisma.apiKey.findUnique({ where: { id: keyId } });
   if (!key) throw new AppError('API key not found', 404);
   return enableApiKey(key.userId, keyId, actor);
 }
 
+/** Admin. Disables an API key. */
 export async function adminDisableKey(keyId: string, actor?: ActorMeta) {
   const key = await prisma.apiKey.findUnique({ where: { id: keyId } });
   if (!key) throw new AppError('API key not found', 404);
   return disableApiKey(key.userId, keyId, actor);
 }
 
+/** Admin. Deletes an API key. */
 export async function adminDeleteKey(keyId: string) {
   const key = await prisma.apiKey.findUnique({ where: { id: keyId } });
   if (!key) throw new AppError('API key not found', 404);
   return deleteApiKey(key.userId, keyId);
 }
 
+/** Account. Profile for the signed-in user. */
 export async function getSubscriberProfile(userId: string) {
   await syncSubscriptionStatus(userId);
 
@@ -459,6 +472,7 @@ export async function getSubscriberProfile(userId: string) {
   return user;
 }
 
+/** Account. Dashboard counts for the signed-in user. */
 export async function getSubscriberOverview(userId: string) {
   const profile = await getSubscriberProfile(userId);
   const today = startOfDay();
@@ -517,6 +531,7 @@ export async function getSubscriberOverview(userId: string) {
   };
 }
 
+/** Account. Saves the signed-in user name, email, or password. */
 export async function updateOwnAccount(
   userId: string,
   input: { name?: string; email?: string; password?: string; currentPassword?: string },

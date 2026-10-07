@@ -6,6 +6,7 @@ import { logger } from '../shared/utils/logger';
 // during dev hot-reload
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient | undefined };
 
+/** Database. Shared Prisma client. */
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
@@ -18,6 +19,7 @@ if (env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma;
 }
 
+/** Database. Opens the connection used by the running server. */
 export async function connectDatabase(): Promise<void> {
   try {
     await prisma.$connect();
@@ -28,6 +30,7 @@ export async function connectDatabase(): Promise<void> {
   }
 }
 
+/** Database. Closes the Prisma connection. */
 export async function disconnectDatabase(): Promise<void> {
   await prisma.$disconnect();
   logger.info('MySQL disconnected');

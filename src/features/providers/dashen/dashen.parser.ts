@@ -1,5 +1,6 @@
 import { parseBirrAmount, titleCase } from '../shared/provider-utils';
 
+/** Dashen. Fields read from a Dashen receipt. */
 export type DashenReceipt = {
   reference: string;
   receiptUrl: string;
@@ -14,6 +15,7 @@ export type DashenReceipt = {
   transactionDate: Date | null;
 };
 
+/** Dashen. Receipt number, or the id inside a Dashen receipt link. */
 export function extractDashenReference(input: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(/receipt\.dashensuperapp\.com\/receipt\/([A-Z0-9]+)/i);
@@ -24,10 +26,12 @@ export function extractDashenReference(input: string): string | null {
   return null;
 }
 
+/** Dashen. True when the text is a Dashen receipt number or link. */
 export function isDashenReference(input: string): boolean {
   return extractDashenReference(input) != null;
 }
 
+/** Dashen. Receipt fields from the HTML page. */
 export function parseDashenReceiptHtml(html: string, expectedReference: string): DashenReceipt | null {
   const reference = expectedReference.toUpperCase();
   const text = html.replace(/<[^>]+>/g, '\n').replace(/\s+/g, ' ');
@@ -63,6 +67,7 @@ export function parseDashenReceiptHtml(html: string, expectedReference: string):
   };
 }
 
+/** Dashen. Receipt fields from the PDF. */
 export function parseDashenReceiptPdfText(rawText: string, expectedReference: string): DashenReceipt | null {
   const text = rawText.replace(/\s+/g, ' ').trim();
   const reference = expectedReference.toUpperCase();

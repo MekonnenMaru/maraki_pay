@@ -2,20 +2,11 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError } from '../../shared/utils/errors';
 import { writeAuditLog } from '../audit/audit.service';
+import { normalizeProviderCode } from './registry/registry';
 
-const CODE_ALIASES: Record<string, string> = {
-  cbe: 'CBE',
-  telebirr: 'TELEBIRR',
-  cbebirr: 'CBE_BIRR',
-  cbe_birr: 'CBE_BIRR',
-  'cbe-birr': 'CBE_BIRR',
-  dashen: 'DASHEN',
-  boa: 'BOA',
-  abyssinia: 'BOA',
-  awash: 'AWASH',
-  mpesa: 'MPESA',
-};
+export { normalizeProviderCode };
 
+/** Providers. Banks created in the database on startup. */
 export const DEFAULT_PROVIDERS = [
   { code: 'CBE', name: 'Commercial Bank of Ethiopia', priority: 10 },
   { code: 'TELEBIRR', name: 'Telebirr', priority: 20 },
@@ -26,12 +17,7 @@ export const DEFAULT_PROVIDERS = [
   { code: 'MPESA', name: 'M-Pesa', priority: 70 },
 ];
 
-export function normalizeProviderCode(code: string): string {
-  const key = code.trim().toLowerCase();
-  if (CODE_ALIASES[key]) return CODE_ALIASES[key];
-  return code.trim().toUpperCase().replace(/[\s-]+/g, '_');
-}
-
+/** Providers. Inserts the built-in banks if they are missing. */
 export async function ensureDefaultProviders() {
   for (const provider of DEFAULT_PROVIDERS) {
     await prisma.provider.upsert({
@@ -42,6 +28,7 @@ export async function ensureDefaultProviders() {
   }
 }
 
+/** Providers. Banks stored in the database, for admin and the public site. */
 export async function listProvidersFromDb(options: { activeOnly?: boolean } = {}) {
   return prisma.provider.findMany({
     where: options.activeOnly ? { isActive: true } : undefined,
@@ -53,6 +40,7 @@ export async function listProvidersFromDb(options: { activeOnly?: boolean } = {}
   });
 }
 
+/** Providers. One database bank. Accepts aliases such as `abyssinia`. */
 export async function getProviderByCode(code: string) {
   const normalized = normalizeProviderCode(code);
   const provider = await prisma.provider.findUnique({ where: { code: normalized } });
@@ -60,6 +48,7 @@ export async function getProviderByCode(code: string) {
   return provider;
 }
 
+/** Providers. Database bank, and rejects it when that bank is turned off. */
 export async function getActiveProviderByCode(code: string) {
   const provider = await getProviderByCode(code);
   if (!provider.isActive) {
@@ -68,6 +57,7 @@ export async function getActiveProviderByCode(code: string) {
   return provider;
 }
 
+/** Providers. One database bank by id. */
 export async function getProviderById(id: string) {
   const provider = await prisma.provider.findUnique({
     where: { id },
@@ -83,6 +73,7 @@ type ActorMeta = {
   userAgent?: string | null;
 };
 
+/** Providers. Adds a bank row. Does not add a receipt adapter. */
 export async function createProvider(
   input: { code: string; name: string; priority?: number; timeoutMs?: number; isActive?: boolean },
   actor?: ActorMeta,
@@ -116,6 +107,7 @@ export async function createProvider(
   return provider;
 }
 
+/** Providers. Changes a bank’s name, priority, timeout, or on/off state. */
 export async function updateProvider(
   id: string,
   input: { name?: string; priority?: number; timeoutMs?: number; isActive?: boolean },

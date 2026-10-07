@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { startOfDay, startOfMonth, lastNDays, dateKey, parseOptionalDate } from '../../shared/utils/requestMeta';
 
+/** Usage. Stores one API call for the usage charts. */
 export async function recordApiUsage(input: {
   userId: string;
   apiKeyId?: string | null;
@@ -43,6 +44,7 @@ function usageWhere(query: Record<string, unknown>, userId?: string): Prisma.Api
   return where;
 }
 
+/** Usage. Counts and timing for the usage page. */
 export async function getUsageAnalytics(query: Record<string, unknown>, userId?: string) {
   const where = usageWhere(query, userId);
   const today = startOfDay();
