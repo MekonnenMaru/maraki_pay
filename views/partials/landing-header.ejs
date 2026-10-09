@@ -41,21 +41,27 @@
       %>
       <span class="landing-brand-text"><%= brandMain %><% if (brandPay) { %><em><%= brandPay %></em><% } %></span>
     </a>
-    <nav class="landing-links" aria-label="Primary">
-      <a href="/pricing"<%= typeof activePublicNav !== 'undefined' && activePublicNav === 'pricing' ? ' aria-current="page" class="is-active"' : '' %>>Pricing</a>
-      <a href="/docs"<%= typeof activePublicNav !== 'undefined' && activePublicNav === 'docs' ? ' aria-current="page" class="is-active"' : '' %>>Docs</a>
-      <% if (typeof user !== 'undefined' && user) { %>
-        <a href="/dashboard">Dashboard</a>
-        <% if (user.role === 'ADMIN') { %><a href="/admin">Admin</a><% } %>
-        <a href="/logout">Sign out</a>
-      <% } else { %>
-        <a href="/login">Sign in</a>
-        <a href="/register" class="btn btn-sm landing-nav-cta">Get started</a>
-      <% } %>
+    <div class="landing-nav-end">
+      <nav class="landing-links" id="landingMenu" aria-label="Primary">
+        <a href="/pricing"<%= typeof activePublicNav !== 'undefined' && activePublicNav === 'pricing' ? ' aria-current="page" class="is-active"' : '' %>>Pricing</a>
+        <a href="/docs"<%= typeof activePublicNav !== 'undefined' && activePublicNav === 'docs' ? ' aria-current="page" class="is-active"' : '' %>>Docs</a>
+        <% if (typeof user !== 'undefined' && user) { %>
+          <a href="/dashboard">Dashboard</a>
+          <% if (user.role === 'ADMIN') { %><a href="/admin">Admin</a><% } %>
+          <a href="/logout">Sign out</a>
+        <% } else { %>
+          <a href="/login">Sign in</a>
+          <a href="/register" class="btn btn-sm landing-nav-cta">Get started</a>
+        <% } %>
+      </nav>
       <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
       </button>
-    </nav>
+      <button type="button" class="menu-btn landing-menu-btn" id="landingMenuBtn" aria-expanded="false" aria-controls="landingMenu" aria-label="Menu">
+        <svg class="icon-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        <svg class="icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
   </header>
   <main id="main">

@@ -1429,6 +1429,15 @@ pre.code, .code {
   font-style: normal;
   color: var(--brand);
 }
+.landing-nav-end {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.landing-menu-btn { display: none; }
+.landing-menu-btn .icon-close { display: none; }
+.landing-nav.is-open .landing-menu-btn .icon-menu { display: none; }
+.landing-nav.is-open .landing-menu-btn .icon-close { display: block; }
 .landing-links {
   display: flex;
   align-items: center;
@@ -2051,14 +2060,34 @@ pre.code, .code {
     transform: none;
     margin: 2rem auto;
   }
-  .landing-links a:not(.btn) { display: none; }
-  .landing-links .theme-toggle,
-  .landing-links .btn,
-  .landing-links a[href="/login"],
-  .landing-links a[href="/logout"],
-  .landing-links a[href="/dashboard"],
-  .landing-links a[href="/docs"],
-  .landing-links a[href="/pricing"] { display: inline-flex; }
+  .landing-menu-btn { display: grid; }
+  .landing-nav-end { gap: 0.5rem; }
+  .landing-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+    padding: 0.35rem 1rem 1rem;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.18);
+  }
+  .landing-nav.is-open .landing-links { display: flex; }
+  .landing-links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.35rem 0.15rem;
+    font-size: 1rem;
+  }
+  .landing-links .btn {
+    justify-content: center;
+    margin-top: 0.35rem;
+  }
 }
 
 @media (max-width: 480px) {
