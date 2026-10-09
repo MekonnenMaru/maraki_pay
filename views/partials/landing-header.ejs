@@ -13,13 +13,19 @@
   <% } %>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Source+Sans+3:wght@400;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <link id="landingFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Source+Sans+3:wght@400;600&display=swap" media="print">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Source+Sans+3:wght@400;600&display=swap"></noscript>
-  <script>
+  <script nonce="<%= cspNonce %>">
     (function () {
       var saved = localStorage.getItem('vp-theme');
       var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', theme);
+      var fonts = document.getElementById('landingFonts');
+      if (fonts) {
+        var useFonts = function () { fonts.media = 'all'; };
+        fonts.addEventListener('load', useFonts);
+        if (fonts.sheet) useFonts();
+      }
     })();
   </script>
 </head>
@@ -38,7 +44,6 @@
     <nav class="landing-links" aria-label="Primary">
       <a href="/pricing"<%= typeof activePublicNav !== 'undefined' && activePublicNav === 'pricing' ? ' aria-current="page" class="is-active"' : '' %>>Pricing</a>
       <a href="/docs"<%= typeof activePublicNav !== 'undefined' && activePublicNav === 'docs' ? ' aria-current="page" class="is-active"' : '' %>>Docs</a>
-      <a href="/api-docs">API</a>
       <% if (typeof user !== 'undefined' && user) { %>
         <a href="/dashboard">Dashboard</a>
         <% if (user.role === 'ADMIN') { %><a href="/admin">Admin</a><% } %>

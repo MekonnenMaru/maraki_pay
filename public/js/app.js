@@ -45,6 +45,13 @@
     localStorage.setItem('vp-theme', next);
   });
 
+  const termPlanPicker = document.getElementById('termPlanPicker');
+  termPlanPicker?.addEventListener('change', function () {
+    if (termPlanPicker.form) {
+      termPlanPicker.form.action = '/admin/settings/plans/' + termPlanPicker.value + '/terms';
+    }
+  });
+
   document.querySelectorAll('.sidebar .nav-link').forEach(function (link) {
     link.addEventListener('click', function () {
       if (isMobile()) closeMobileSidebar();

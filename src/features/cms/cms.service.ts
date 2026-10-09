@@ -65,7 +65,7 @@ export const DEFAULT_SITE_CONTENT = {
   apiBody:
     'Point your backend at Maraki Pay, send a reference, and get a normalized result — no per-bank scraping in your app.',
   dxTitle: 'Made for operators and engineers',
-  dxBody: 'Dashboard for credits and logs. Keys for your services. Swagger when you want to explore live.',
+  dxBody: 'Dashboard for credits and logs. Keys for your services. Docs for the request shape.',
   closeTitle: 'Ship payment trust this week.',
   closeBody: 'Create a free account, grab a key, and verify your first transfer.',
   closePrimaryCta: 'Create free account',
@@ -90,6 +90,14 @@ export async function ensureSiteDefaults(client: PrismaClient | typeof prisma = 
   if (!existing) {
     await client.siteContent.create({
       data: { id: SITE_CONTENT_ID, ...DEFAULT_SITE_CONTENT },
+    });
+  } else if (
+    existing.dxBody ===
+    'Dashboard for credits and logs. Keys for your services. Swagger when you want to explore live.'
+  ) {
+    await client.siteContent.update({
+      where: { id: SITE_CONTENT_ID },
+      data: { dxBody: DEFAULT_SITE_CONTENT.dxBody },
     });
   }
   await ensureSampleMedia(client);

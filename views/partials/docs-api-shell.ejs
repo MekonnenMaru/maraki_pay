@@ -23,9 +23,6 @@
       <a href="#setup" class="docs-nav-link">Setup</a>
     <% } %>
     <a href="#limits" class="docs-nav-link">Limits</a>
-    <% if (isAuthedDocs) { %>
-      <a href="/api-docs" class="docs-nav-link">Swagger UI</a>
-    <% } %>
   </aside>
 
   <div class="docs-content">
@@ -33,7 +30,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="<%= cspNonce %>">
 (function () {
   var links = document.querySelectorAll('.docs-nav-link[href^="#"]');
   if (!links.length) return;

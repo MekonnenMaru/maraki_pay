@@ -3,8 +3,8 @@ import { Request, Response, NextFunction } from 'express';
 /** Catch-all for unknown routes — HTML page or JSON for API clients. */
 export function notFoundHandler(req: Request, res: Response, _next: NextFunction) {
   const isApi =
-    req.path.startsWith('/api') ||
-    req.path.startsWith('/api-docs') ||
+    req.path === '/api' ||
+    req.path.startsWith('/api/') ||
     req.accepts(['html', 'json']) === 'json';
 
   if (isApi) {

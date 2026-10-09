@@ -1,9 +1,6 @@
 import express from 'express';
 import path from 'path';
-import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import swaggerUi from 'swagger-ui-express';
-import { swaggerSpec } from './config/swagger';
 import { errorHandler } from './shared/middleware/error.middleware';
 import { notFoundHandler } from './shared/middleware/notFound.middleware';
 import { apiLimiter } from './shared/middleware/rateLimiter';
@@ -11,6 +8,7 @@ import apiRoutes from './routes/index';
 import webRoutes from './features/web/web.routes';
 import directRoutes from './features/direct/direct.routes';
 import { optionalAuth } from './features/auth/auth.middleware';
+import { assignCspNonce, securityHeaders } from './shared/middleware/security';
 import { env } from './config/env';
 
 const app = express();
@@ -49,7 +47,8 @@ app.locals.qs = function qs(query: Record<string, unknown>, extra: Record<string
   return serialized ? `?${serialized}` : '';
 };
 
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(assignCspNonce);
+app.use(securityHeaders);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -59,7 +58,6 @@ app.use(
   }),
 );
 
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use(optionalAuth);
 app.use(webRoutes);
 app.use(apiLimiter, directRoutes);

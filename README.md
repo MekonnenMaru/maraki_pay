@@ -108,8 +108,7 @@ Providers use **mock adapters** for development. Reference prefixes:
 src/
 ├── config/
 │   ├── database.ts
-│   ├── env.ts
-│   └── swagger.ts
+│   └── env.ts
 ├── features/
 │   ├── auth/
 │   ├── verification/
