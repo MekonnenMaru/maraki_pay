@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { verifyDirect, DirectProvider } from './direct.service';
 import { prepareDirectReference } from '../providers/registry/registry';
 import { getRequestMeta } from '../../shared/utils/requestMeta';
+import { logger } from '../../shared/utils/logger';
 
 function normalizeReference(raw: string, provider?: DirectProvider): string {
   return prepareDirectReference(raw, provider);
@@ -23,6 +24,10 @@ function readBody(req: Request, provider?: DirectProvider) {
 
 async function handleVerify(req: Request, res: Response, provider?: DirectProvider) {
   const body = readBody(req, provider);
+   Object.entries(body).forEach(([key, value]) => {
+    logger.error(`${key}: ${value}`);
+  });
+    
   if (!body.reference) {
     return res.status(400).json({
       success: false,
@@ -31,6 +36,7 @@ async function handleVerify(req: Request, res: Response, provider?: DirectProvid
   }
 
   const meta = getRequestMeta(req);
+  logger.fatal( meta.userAgent,)
   const result = await verifyDirect(
     req.user!.id,
     { ...body, provider },

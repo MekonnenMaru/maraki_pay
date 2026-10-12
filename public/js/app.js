@@ -929,4 +929,23 @@
       }, 2000);
     });
   });
+
+  const bankSelects = document.querySelectorAll('.docs-bank-select');
+  const bankSamples = document.querySelectorAll('.docs-bank-sample');
+  if (bankSelects.length && bankSamples.length) {
+    function showDocsBank(bankId) {
+      bankSamples.forEach(function (sample) {
+        sample.classList.toggle('is-active', sample.getAttribute('data-bank') === bankId);
+      });
+      bankSelects.forEach(function (select) {
+        if (select.value !== bankId) select.value = bankId;
+      });
+    }
+    bankSelects.forEach(function (select) {
+      select.addEventListener('change', function () {
+        showDocsBank(select.value);
+      });
+    });
+    showDocsBank(bankSelects[0].value || 'telebirr');
+  }
 })();

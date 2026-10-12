@@ -9,5 +9,5 @@ router.use('/auth', authRoutes);
 router.use('/', verificationRoutes);
 router.use('/api-keys', apiKeyRoutes);
 
-/** v1 API. Mounts auth, verification, and API keys under `/api/v1` and `/api`. */
+/** v1 API. Mounts auth, verification, and API keys under `/api/v1`. */
 export default router;

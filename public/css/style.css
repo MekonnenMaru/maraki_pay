@@ -2225,6 +2225,22 @@ pre.code, .code {
   color: var(--text-2);
   font-size: 0.92rem;
 }
+.docs-bank-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 280px;
+  margin: 1rem 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.docs-bank-sample,
+.docs-node-sample { display: none; }
+.docs-bank-sample.is-active,
+.docs-node-sample.is-active { display: block; }
 
 .docs-callout {
   margin-bottom: 1.75rem;

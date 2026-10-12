@@ -44,7 +44,7 @@
   <pre class="landing-code"><code><%= apiBase %></code></pre>
   <ul class="docs-bullets">
     <li>Short routes sit on the root. The path for each bank is in Banks.</li>
-    <li>The v1 route is <code>/api/v1/verify</code>. <code>/api/verify</code> does the same thing.</li>
+    <li>The v1 route is <code>/api/v1/verify</code>.</li>
     <li>Health check: <code>GET <%= apiBase %>/health</code></li>
   </ul>
 </section>
@@ -117,72 +117,49 @@ Content-Type: application/json</code></pre>
   </p>
 </section>
 
+<% const docBanks = [
+  { id: 'telebirr', label: 'Telebirr', path: '/verify-telebirr', provider: 'TELEBIRR', fn: 'verifyTelebirr', params: 'reference, phoneNumber', fields: 'reference,\n      phoneNumber', curlFields: '"reference": "' + ex.telebirrTx + '",\n    "phoneNumber": "' + ex.merchantPhone + '"', v1Fields: "reference: '" + ex.telebirrTx + "',\n  phoneNumber: '" + ex.merchantPhone + "'", call: "verifyTelebirr('" + ex.telebirrTx + "', '" + ex.merchantPhone + "')" },
+  { id: 'cbe', label: 'CBE', path: '/verify-cbe', provider: 'CBE', fn: 'verifyCbe', params: 'reference, accountSuffix', fields: 'reference,\n      accountSuffix', curlFields: '"reference": "' + ex.cbeRef + '",\n    "accountSuffix": "' + ex.accountSuffix + '"', v1Fields: "reference: '" + ex.cbeRef + "',\n  accountSuffix: '" + ex.accountSuffix + "'", call: "verifyCbe('" + ex.cbeRef + "', '" + ex.accountSuffix + "')" },
+  { id: 'dashen', label: 'Dashen', path: '/verify-dashen', provider: 'DASHEN', fn: 'verifyDashen', params: 'reference', fields: 'reference', curlFields: '"reference": "' + ex.dashenRef + '"', v1Fields: "reference: '" + ex.dashenRef + "'", call: "verifyDashen('" + ex.dashenRef + "')" },
+  { id: 'abyssinia', label: 'Bank of Abyssinia', path: '/verify-abyssinia', provider: 'BOA', fn: 'verifyAbyssinia', params: 'reference, accountSuffix', fields: 'reference,\n      accountSuffix', curlFields: '"reference": "' + ex.boaRef + '",\n    "accountSuffix": "' + ex.boaSuffix + '"', v1Fields: "reference: '" + ex.boaRef + "',\n  accountSuffix: '" + ex.boaSuffix + "'", call: "verifyAbyssinia('" + ex.boaRef + "', '" + ex.boaSuffix + "')" },
+  { id: 'cbebirr', label: 'CBE Birr', path: '/verify-cbebirr', provider: 'CBE_BIRR', fn: 'verifyCbeBirr', params: 'reference, phoneNumber', fields: 'reference,\n      phoneNumber', curlFields: '"reference": "' + ex.cbeBirrRef + '",\n    "phoneNumber": "' + ex.merchantPhone + '"', v1Fields: "reference: '" + ex.cbeBirrRef + "',\n  phoneNumber: '" + ex.merchantPhone + "'", call: "verifyCbeBirr('" + ex.cbeBirrRef + "', '" + ex.merchantPhone + "')" },
+  { id: 'mpesa', label: 'M-Pesa', path: '/verify-mpesa', provider: 'MPESA', fn: 'verifyMpesa', params: 'reference', fields: 'reference', curlFields: '"reference": "' + ex.mpesaRef + '"', v1Fields: "reference: '" + ex.mpesaRef + "'", call: "verifyMpesa('" + ex.mpesaRef + "')" },
+  { id: 'awash', label: 'Awash, or auto-detect', path: '/verify', provider: 'AWASH', fn: 'verifyAwash', params: 'reference', fields: 'reference', curlFields: '"reference": "' + ex.awashRef + '"', v1Fields: "reference: '" + ex.awashRef + "'", call: "verifyAwash('" + ex.awashRef + "')" },
+]; %>
+
 <section class="docs-section" id="direct-routes">
   <h2>Direct routes</h2>
   <p>
     Pick the route for the bank. Send <code>x-api-key</code> and a JSON body.
     The provider comes from the path, so the body does not need a <code>provider</code> field.
-    The success body is the same shape for every bank: <code>success</code>, <code>verified</code>, <code>amount</code>, and the names on the receipt. There is no <code>data</code> wrapper.
+    The receipt fields sit on the root object: <code>success</code>, <code>verified</code>, <code>amount</code>, and the names.
+    Telebirr also adds a small <code>data</code> object with the same receipt fields.
   </p>
 
-  <p class="docs-label">Telebirr</p>
-  <pre class="landing-code"><code>POST <%= apiBase %>/verify-telebirr
-{
-  "reference": "<%= ex.telebirrTx %>",
-  "phoneNumber": "<%= ex.merchantPhone %>"
-}</code></pre>
+  <p>Pick a bank. Replace the API key, then run it.</p>
 
-  <p class="docs-label">CBE</p>
-  <pre class="landing-code"><code>POST <%= apiBase %>/verify-cbe
-{
-  "reference": "<%= ex.cbeRef %>",
-  "accountSuffix": "<%= ex.accountSuffix %>"
-}</code></pre>
+  <label class="docs-bank-picker" for="docsDirectBank">
+    Bank
+    <select id="docsDirectBank" class="input docs-bank-select">
+      <% docBanks.forEach(function (bank) { %>
+        <option value="<%= bank.id %>"<%= bank.id === 'telebirr' ? ' selected' : '' %>><%= bank.label %></option>
+      <% }); %>
+    </select>
+  </label>
 
-  <p class="docs-label">Dashen</p>
-  <pre class="landing-code"><code>POST <%= apiBase %>/verify-dashen
-{
-  "reference": "<%= ex.dashenRef %>"
-}</code></pre>
-
-  <p class="docs-label">Bank of Abyssinia</p>
-  <pre class="landing-code"><code>POST <%= apiBase %>/verify-abyssinia
-{
-  "reference": "<%= ex.boaRef %>",
-  "accountSuffix": "<%= ex.boaSuffix %>"
-}</code></pre>
-
-  <p class="docs-label">CBE Birr</p>
-  <pre class="landing-code"><code>POST <%= apiBase %>/verify-cbebirr
-{
-  "reference": "<%= ex.cbeBirrRef %>",
-  "phoneNumber": "<%= ex.merchantPhone %>"
-}</code></pre>
-
-  <p class="docs-label">M-Pesa</p>
-  <pre class="landing-code"><code>POST <%= apiBase %>/verify-mpesa
-{
-  "reference": "<%= ex.mpesaRef %>"
-}</code></pre>
-
-  <p class="docs-label">Awash, or auto-detect</p>
-  <pre class="landing-code"><code>POST <%= apiBase %>/verify
-{
-  "reference": "<%= ex.awashRef %>"
-}</code></pre>
-
-  <p class="docs-label">cURL</p>
-  <p>Swap the path and the JSON for the bank you are checking.</p>
-  <pre class="landing-code"><code>curl -X POST "<%= apiBase %>/verify-cbe" \
+  <% docBanks.forEach(function (bank) { %>
+  <div class="docs-bank-sample<%= bank.id === 'telebirr' ? ' is-active' : '' %>" data-bank="<%= bank.id %>">
+    <pre class="landing-code"><code>curl -X POST "<%= apiBase %><%= bank.path %>" \
   -H "Content-Type: application/json" \
   -H "x-api-key: mp_live_your_secret_key" \
   -d '{
-    "reference": "<%= ex.cbeRef %>",
-    "accountSuffix": "<%= ex.accountSuffix %>"
+    <%- bank.curlFields %>
   }'</code></pre>
+  </div>
+  <% }); %>
 
   <p class="docs-label">Success — HTTP 200</p>
-  <p>Names and the <code>provider</code> value change with the receipt. Amounts are in birr.</p>
+  <p>Names and the <code>provider</code> value change with the receipt. Amounts are in birr. This is a CBE check. CBE and Bank of Abyssinia also include <code>receiver</code>, set to the same value as <code>receiverAccount</code>.</p>
   <pre class="landing-code"><code>{
   "success": true,
   "verified": true,
@@ -193,13 +170,24 @@ Content-Type: application/json</code></pre>
   "provider": "cbe",
   "currency": "ETB",
   "senderName": "<%= ex.senderName %>",
+  "payerName": "<%= ex.senderName %>",
   "receiverName": "<%= ex.receiverName %>",
   "creditedPartyName": "<%= ex.receiverName %>",
   "creditedPartyAccountNo": "<%= ex.accountMask %>",
   "receiverAccount": "<%= ex.accountMask %>",
-  "settledAmount": <%= ex.amount %>,
-  "totalPaidAmount": <%= ex.amount %>
+  "receiver": "<%= ex.accountMask %>",
+  "transactionDate": "<%= ex.txDate %>"
 }</code></pre>
+  <p class="docs-note">
+    A Telebirr success also includes <code>settledAmount</code>, <code>totalPaidAmount</code>, and <code>data</code>
+    with those amounts, <code>creditedPartyName</code>, <code>creditedPartyAccountNo</code>, <code>payerName</code>, and <code>payerTelebirrNo</code>.
+    The other banks do not add that object.
+  </p>
+  <p class="docs-note">
+    Checking the same reference again does not spend another credit.
+    The body adds <code>previouslyVerified</code>, <code>firstVerifiedAt</code>, and <code>warning</code>.
+    If the live check fails and another account logged that reference first, the error also includes <code>verifiedByAnotherAccount: true</code>.
+  </p>
 </section>
 
 <section class="docs-section" id="v1-api">
@@ -213,31 +201,31 @@ Content-Type: application/json</code></pre>
 
   <div class="docs-endpoint">
     <p class="docs-endpoint-head"><span class="docs-method">POST</span> <code><%= apiBase %>/api/v1/verify</code></p>
-    <p>One route for every provider. <code>POST <%= apiBase %>/api/verify</code> is the same call.</p>
+    <p>One route for every provider.</p>
   </div>
 
-  <p class="docs-label">Request body</p>
-  <pre class="landing-code"><code>{
-  "provider": "CBE",
-  "reference": "<%= ex.cbeRef %>",
-  "accountSuffix": "<%= ex.accountSuffix %>"
-}</code></pre>
-  <p class="docs-note">
-    Bank of Abyssinia also needs <code>accountSuffix</code> (last 5 digits).
-    CBE Birr needs <code>phoneNumber</code> in 251 format.
-    Telebirr can take an optional <code>phoneNumber</code>.
-    You can also send <code>amount</code> and <code>receiver</code> if you want those checked against the receipt.
-  </p>
+  <p>Same URL for every bank. Pick one, replace the API key, then run it. You can add <code>amount</code> and <code>receiver</code> if you want those checked against the receipt.</p>
 
-  <p class="docs-label">cURL</p>
-  <pre class="landing-code"><code>curl -X POST "<%= apiBase %>/api/v1/verify" \
+  <label class="docs-bank-picker" for="docsV1Bank">
+    Bank
+    <select id="docsV1Bank" class="input docs-bank-select">
+      <% docBanks.forEach(function (bank) { %>
+        <option value="<%= bank.id %>"<%= bank.id === 'telebirr' ? ' selected' : '' %>><%= bank.label %></option>
+      <% }); %>
+    </select>
+  </label>
+
+  <% docBanks.forEach(function (bank) { %>
+  <div class="docs-bank-sample<%= bank.id === 'telebirr' ? ' is-active' : '' %>" data-bank="<%= bank.id %>">
+    <pre class="landing-code"><code>curl -X POST "<%= apiBase %>/api/v1/verify" \
   -H "Content-Type: application/json" \
   -H "x-api-key: mp_live_your_secret_key" \
   -d '{
-    "provider": "BOA",
-    "reference": "<%= ex.boaRef %>",
-    "accountSuffix": "<%= ex.boaSuffix %>"
+    "provider": "<%= bank.provider %>",
+    <%- bank.curlFields %>
   }'</code></pre>
+  </div>
+  <% }); %>
 
   <p class="docs-label">Success — HTTP 200</p>
   <pre class="landing-code"><code>{
@@ -262,10 +250,92 @@ Content-Type: application/json</code></pre>
     "responseTimeMs": 842
   }
 }</code></pre>
+  <p class="docs-note">
+    A check that does not verify is still HTTP 200. <code>data.verified</code> is false, <code>data.status</code> is <code>NOT_FOUND</code> or <code>FAILED</code>, and <code>errorMessage</code> says why.
+    <code>data</code> also includes <code>rawResponse</code>, the receipt fields from the bank.
+    A repeat adds <code>previouslyVerified</code>, <code>firstVerifiedAt</code>, and <code>warning</code>, and it does not spend another credit.
+  </p>
 
   <p class="docs-note">
     On the direct routes the bank is the URL. On v1 you send the code from the Providers table.
   </p>
+</section>
+
+<section class="docs-section" id="node">
+  <h2>Node.js</h2>
+  <p>
+    Node 18 or newer can call the API with <code>fetch</code>. Keep the base URL and the key in the environment.
+    Pick a bank. The samples use that bank’s path and fields.
+    After <code>verified</code> is true, still compare <code>amount</code> with what the customer said they paid.
+  </p>
+
+  <label class="docs-bank-picker" for="docsNodeBank">
+    Bank
+    <select id="docsNodeBank" class="input docs-bank-select">
+      <% docBanks.forEach(function (bank) { %>
+        <option value="<%= bank.id %>"<%= bank.id === 'telebirr' ? ' selected' : '' %>><%= bank.label %></option>
+      <% }); %>
+    </select>
+  </label>
+
+  <% docBanks.forEach(function (bank) { %>
+  <div class="docs-bank-sample<%= bank.id === 'telebirr' ? ' is-active' : '' %>" data-bank="<%= bank.id %>">
+    <p class="docs-label">Direct route</p>
+    <pre class="landing-code"><code>const base = process.env.VERIFY_API_BASE;
+const apiKey = process.env.VERIFY_API_KEY;
+
+async function <%= bank.fn %>(<%= bank.params %>) {
+  const response = await fetch(base + '<%= bank.path %>', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      <%= bank.fields %>
+    }),
+  });
+
+  const body = await response.json();
+  if (!response.ok || !body.verified) {
+    const message = typeof body.error === 'string' ? body.error : 'Not verified';
+    throw new Error(message);
+  }
+  return body;
+}
+
+const payment = await <%= bank.call %>;
+if (payment.amount !== <%= ex.amount %>) {
+  throw new Error('Amount does not match the claim');
+}</code></pre>
+
+    <p class="docs-label">v1</p>
+    <pre class="landing-code"><code>async function verifyV1(provider, fields) {
+  const response = await fetch(base + '/api/v1/verify', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+    },
+    body: JSON.stringify({ provider, ...fields }),
+  });
+
+  const body = await response.json();
+  if (!response.ok || !body.data || !body.data.verified) {
+    const message = (body.error && body.error.message) || (body.data && body.data.errorMessage) || 'Not verified';
+    throw new Error(message);
+  }
+  return body.data;
+}
+
+const payment = await verifyV1('<%= bank.provider %>', {
+  <%= bank.v1Fields %>
+});
+if (payment.amount !== <%= ex.amount %>) {
+  throw new Error('Amount does not match the claim');
+}</code></pre>
+  </div>
+  <% }); %>
 </section>
 
 <section class="docs-section" id="responses">
@@ -278,7 +348,7 @@ Content-Type: application/json</code></pre>
       <tbody>
         <tr>
           <td><code>200</code></td>
-          <td>Found. Direct routes set <code>success: true</code>. v1 sets <code>data.verified: true</code>.</td>
+          <td>Direct routes: the payment was found and <code>verified</code> is true. v1: the call finished. Read <code>data.verified</code>. A miss is still 200, with <code>data.verified</code> false.</td>
           <td>Compare the amount and receiver with what the customer claimed before you credit them.</td>
         </tr>
         <tr>
@@ -293,28 +363,23 @@ Content-Type: application/json</code></pre>
         </tr>
         <tr>
           <td><code>402</code></td>
-          <td>This account has no verifications left for the month.</td>
-          <td>Upgrade the plan or buy a credit pack.</td>
+          <td>Direct routes only. The account is out of credits, or a Radar or monthly limit blocked the call.</td>
+          <td>The error text is “No verifications left on your monthly quota.” Upgrade the plan, buy a pack, or raise the Radar cap.</td>
         </tr>
         <tr>
           <td><code>403</code></td>
-          <td>The account is paused in Radar, or it is suspended.</td>
-          <td>Turn Radar back on, or ask an admin.</td>
+          <td>v1 returns this for credits, Radar caps, a paused account, or a suspended account. Direct routes return it when the account is paused or suspended.</td>
+          <td>Read <code>error.message</code> on v1. On a direct route, <code>error</code> is the sentence.</td>
         </tr>
         <tr>
           <td><code>404</code></td>
-          <td>That payment was not found.</td>
-          <td>Ask the customer to check the transaction number.</td>
-        </tr>
-        <tr>
-          <td><code>409</code></td>
-          <td>Another account already verified this reference.</td>
-          <td>Do not credit it again.</td>
+          <td>Direct routes: that payment was not found, or it failed the amount or receiver check. v1 does not use 404 for a failed check.</td>
+          <td>Ask the customer to check the reference. If <code>previouslyVerified</code> is set, this reference was checked before.</td>
         </tr>
         <tr>
           <td><code>429</code></td>
-          <td>Too many calls.</td>
-          <td>Wait and retry. Use <code>retryAfter</code> when the body includes it.</td>
+          <td>Too many calls in one minute.</td>
+          <td>Wait, then try again. Both routes return <code>error.code</code> <code>RATE_LIMIT</code>.</td>
         </tr>
       </tbody>
     </table>
@@ -323,7 +388,7 @@ Content-Type: application/json</code></pre>
   <p class="docs-label">Direct route error</p>
   <pre class="landing-code"><code>{
   "success": false,
-  "error": "Payment could not be verified. Please check your transaction number and try again."
+  "error": "Payment could not be verified. Please check your reference and try again."
 }</code></pre>
 
   <p class="docs-label">v1 error</p>
@@ -428,7 +493,8 @@ Body:
 <section class="docs-section" id="limits">
   <h2>Limits</h2>
   <p>
-    A successful check uses one credit from the monthly plan, or from a pack you bought for this month.
+    The first check of a reference uses one credit from the monthly plan, or from a pack you bought for this month.
+    Checking that same reference again does not use another credit.
     Radar can stop calls when a daily or monthly cap is hit. If you are going too fast, the API returns
     <code>429</code>. Wait, then try again.
   </p>

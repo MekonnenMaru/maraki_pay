@@ -1,127 +1,50 @@
-<<<<<<< HEAD
-# maraki_pay
-=======
 # Maraki Pay
 
-Ethiopian payment transaction verification API with Express + TypeScript + MySQL.
+Ethiopian payment verification. Express, TypeScript, EJS, and MySQL.
 
-## Stack
-
-- **Backend:** Node.js, Express, TypeScript
-- **Frontend:** EJS templates (server-rendered, no React)
-- **Database:** MySQL + Prisma
-- **Auth:** JWT + API keys
-
-## Quick Start
-
-1. **Install dependencies**
-   ```bash
-   npm install
-   ```
-
-2. **Set up environment**
-   ```bash
-   cp .env.example .env
-   ```
-   Update `MYSQL_PASSWORD`, `MYSQL_NAME`, and `JWT_SECRET` in `.env`.
-
-3. **Run dev server** (creates DB, syncs schema, and seeds automatically)
-   ```bash
-   npm run dev
-   ```
-
-   Or initialize the database manually:
-   ```bash
-   npm run db:init
-   ```
-
-4. Open http://localhost:3000
-
-## Direct routes
-
-These paths return a flat JSON body. The bank is the URL. Send the API key in `x-api-key`.
-
-In the calling app:
-
-```env
-VERIFY_API_BASE=http://localhost:3000
-VERIFY_API_KEY=mp_your_api_key_from_dashboard
-```
-
-Supported endpoints (all require `x-api-key` header):
-
-| Endpoint | Description |
-|----------|-------------|
-| `POST /verify` | Smart auto-detect |
-| `POST /verify-cbe` | CBE |
-| `POST /verify-telebirr` | Telebirr |
-| `POST /verify-dashen` | Dashen |
-| `POST /verify-abyssinia` | Bank of Abyssinia |
-| `POST /verify-cbebirr` | CBE Birr |
-| `POST /verify-mpesa` | M-Pesa |
-| `GET /health` | Health check |
-
-Example:
+## Run it
 
 ```bash
-curl -X POST http://localhost:3000/verify-telebirr \
-  -H "x-api-key: mp_your_key" \
-  -H "Content-Type: application/json" \
-  -d '{"reference":"DF79O7F16B"}'
+npm install
+cp .env.example .env
+npm run dev
 ```
 
-Create an API key from the dashboard at `/api-keys` after logging in.
+Set `MYSQL_PASSWORD`, `MYSQL_NAME`, and `JWT_SECRET` in `.env`. The dev server creates the database, syncs the schema, and seeds it.
 
-## Demo Accounts
+## Two ways to verify
 
-| Email | Password | Role |
-|-------|----------|------|
-| admin@maraki.et | admin12345 | Admin |
-| demo@maraki.et | demo12345 | User |
+Send `x-api-key` from your server. The written reference is at `/docs`.
 
-## API Example
+**Direct routes** put the bank in the path and return the receipt fields on the root of the JSON.
+
+| Endpoint | Bank |
+|----------|------|
+| `POST /verify-cbe` | CBE. FT number also needs `accountSuffix` (last 8 digits). |
+| `POST /verify-telebirr` | Telebirr. `reference` is the 10-character code. `phoneNumber` is optional. |
+| `POST /verify-dashen` | Dashen |
+| `POST /verify-abyssinia` | Bank of Abyssinia. Also send `accountSuffix` (last 5 digits). |
+| `POST /verify-cbebirr` | CBE Birr. Also send `phoneNumber` in 251 format. |
+| `POST /verify-mpesa` | M-Pesa |
+| `POST /verify` | Awash, or detect the bank from the reference |
+| `GET /health` | Health check. No API key. |
+
+```bash
+curl -X POST http://localhost:3000/verify-cbe \
+  -H "x-api-key: mp_your_key" \
+  -H "Content-Type: application/json" \
+  -d '{"reference":"FT1234567890","accountSuffix":"12345678"}'
+```
+
+**v1** is one route. Set `provider` to `CBE`, `TELEBIRR`, `DASHEN`, `BOA`, `CBE_BIRR`, `MPESA`, or `AWASH`. The result is under `data`. There is no `/api` alias.
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/verify \
-  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "x-api-key: mp_your_key" \
   -H "Content-Type: application/json" \
-  -d '{"provider":"cbe","reference":"FT123456789"}'
+  -d '{"provider":"CBE","reference":"FT1234567890","accountSuffix":"12345678"}'
 ```
 
-## Mock Providers
+The first check of a reference uses one credit. Checking it again does not. A repeat adds `previouslyVerified`, `firstVerifiedAt`, and `warning`.
 
-Providers use **mock adapters** for development. Reference prefixes:
-
-| Provider | Prefix | Example |
-|----------|--------|---------|
-| CBE | FT | FT123456789 |
-| Telebirr | TB | TB987654321 |
-| CBE Birr | CB | CB111222333 |
-| Dashen | DS | DS444555666 |
-| BOA | BA | BA777888999 |
-| Awash | AW | AW123123123 |
-| M-Pesa | MP | MP456456456 |
-
-## Project Structure
-
-```
-src/
-├── config/
-│   ├── database.ts
-│   └── env.ts
-├── features/
-│   ├── auth/
-│   ├── verification/
-│   ├── providers/
-│   ├── api-keys/
-│   └── web/
-├── shared/
-│   ├── middleware/
-│   ├── types/
-│   └── utils/
-├── routes/
-│   └── index.ts
-├── app.ts
-└── server.ts
-```
->>>>>>> origin/master
+Create a key at `/api-keys` after you sign in. The secret is shown once.

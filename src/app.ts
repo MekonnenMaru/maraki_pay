@@ -62,7 +62,6 @@ app.use(optionalAuth);
 app.use(webRoutes);
 app.use(apiLimiter, directRoutes);
 app.use('/api/v1', apiLimiter, apiRoutes);
-app.use('/api', apiLimiter, apiRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
