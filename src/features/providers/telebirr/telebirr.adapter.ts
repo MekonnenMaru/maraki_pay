@@ -1,5 +1,6 @@
 import { VerificationStatus } from '@prisma/client';
 import { PaymentProviderAdapter, ProviderResult, VerificationInput } from '../provider.types';
+import { fetchText } from '../shared/provider-utils';
 import {
   extractTelebirrReference,
   parseTelebirrReceiptHtml,
@@ -9,8 +10,6 @@ import {
 const RECEIPT_BASE =
   process.env.TELEBIRR_RECEIPT_BASE?.replace(/\/$/, '') ||
   'https://transactioninfo.ethiotelecom.et/receipt';
-
-const FETCH_TIMEOUT_MS = 20_000;
 
 function isTelebirrRef(reference: string): boolean {
   return extractTelebirrReference(reference) != null;
@@ -58,26 +57,6 @@ function receiptToRaw(receipt: TelebirrReceipt): Record<string, unknown> {
   };
 }
 
-async function fetchReceiptHtml(reference: string): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const response = await fetch(`${RECEIPT_BASE}/${reference}`, {
-      signal: controller.signal,
-      headers: {
-        Accept: 'text/html,application/xhtml+xml',
-        'User-Agent': 'MarakiPay/1.0 (+https://verify.feresbet.com)',
-      },
-    });
-    if (!response.ok) return null;
-    return await response.text();
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** Telebirr. Verifies the 10-character transaction code, including one pasted inside an SMS. */
 export const telebirrProvider: PaymentProviderAdapter = {
   code: 'TELEBIRR',
@@ -103,7 +82,7 @@ export const telebirrProvider: PaymentProviderAdapter = {
       };
     }
 
-    const html = await fetchReceiptHtml(reference);
+    const html = await fetchText(`${RECEIPT_BASE}/${reference}`);
     if (!html) {
       return {
         verified: false,
