@@ -53,6 +53,7 @@ enum AuditAction {
   USER_DISABLED
 
   API_KEY_CREATED
+  API_KEY_REVEALED
   API_KEY_LOCKED
   API_KEY_DISABLED
 
@@ -151,10 +152,10 @@ model ApiKey {
 
   name       String
 
-  // We NEVER store the original API key.
-  // Only the hash and a safe prefix are stored.
   keyHash    String       @unique
   keyPrefix  String
+  /** AES-GCM encrypted full key — admin reveal only; auth still uses keyHash. */
+  keySecretEnc String?    @db.Text
 
   status     ApiKeyStatus @default(ACTIVE)
 

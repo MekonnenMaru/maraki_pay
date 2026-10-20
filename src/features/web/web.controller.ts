@@ -1,12 +1,15 @@
 import { Request, Response } from 'express';
 import { loginUser, registerUser } from '../auth/auth.service';
 import {
-  verifyTransaction,
   listVerifications,
   getVerificationDetail,
   deleteVerification,
 } from '../verification/verification.service';
-import { verifySchema } from '../verification/verification.schema';
+import {
+  executeWebVerify,
+  loadVerifyProviders,
+  verifyWantsJson,
+} from '../verification/verify-web.handler';
 import {
   createApiKey,
   listApiKeys,
@@ -523,7 +526,7 @@ export async function changePlanAction(req: Request, res: Response) {
 export async function verifyPage(req: Request, res: Response) {
   const [profile, providers] = await Promise.all([
     getSubscriberProfile(req.user!.id),
-    listProvidersFromDb({ activeOnly: true }),
+    loadVerifyProviders(),
   ]);
   res.render('pages/verify', {
     ...subscriberLocals(req, {
@@ -541,34 +544,10 @@ export async function verifyPage(req: Request, res: Response) {
 
 /** Pages. Runs one check from the form. */
 export async function verifyAction(req: Request, res: Response) {
-  const wantsJson =
-    req.get('X-Requested-With') === 'XMLHttpRequest' ||
-    req.accepts(['json', 'html']) === 'json';
+  const wantsJson = verifyWantsJson(req);
 
   try {
-    const parsed = verifySchema.safeParse({
-      provider: req.body.provider,
-      reference: req.body.reference,
-      amount: req.body.amount != null && req.body.amount !== '' ? Number(req.body.amount) : undefined,
-      sender: req.body.sender || undefined,
-      receiver: req.body.receiver || undefined,
-      merchantAccount: req.body.merchantAccount || undefined,
-    });
-    if (!parsed.success) {
-      throw new AppError(parsed.error.errors[0]?.message || 'Invalid verification request', 400);
-    }
-
-    const meta = getRequestMeta(req);
-    const result = await verifyTransaction(
-      req.user!.id,
-      parsed.data,
-      {
-        endpoint: '/app/verify',
-        method: 'POST',
-        ipAddress: meta.ipAddress,
-        userAgent: meta.userAgent,
-      },
-    );
+    const result = await executeWebVerify(req, '/app/verify');
 
     if (wantsJson) {
       return res.json({ success: true, data: result });
@@ -576,7 +555,7 @@ export async function verifyAction(req: Request, res: Response) {
 
     const [profile, providers] = await Promise.all([
       getSubscriberProfile(req.user!.id),
-      listProvidersFromDb({ activeOnly: true }),
+      loadVerifyProviders(),
     ]);
     return res.render('pages/verify', {
       ...subscriberLocals(req, {
@@ -604,7 +583,7 @@ export async function verifyAction(req: Request, res: Response) {
 
     const [profile, providers] = await Promise.all([
       getSubscriberProfile(req.user!.id),
-      listProvidersFromDb({ activeOnly: true }),
+      loadVerifyProviders(),
     ]);
     return res.render('pages/verify', {
       ...subscriberLocals(req, {

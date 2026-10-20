@@ -4,6 +4,7 @@ import { prisma } from '../../config/database';
 import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { writeAuditLog } from '../audit/audit.service';
 import { paginationMeta, parsePagination } from '../../shared/utils/pagination';
+import { decryptApiKeySecret, encryptApiKeySecret } from './api-key-secret.crypto';
 
 const MAX_KEYS_PER_USER = 20;
 
@@ -46,6 +47,7 @@ export async function createApiKey(
       name: name.trim() || 'Default',
       keyHash,
       keyPrefix,
+      keySecretEnc: encryptApiKeySecret(rawKey),
       userId,
       expiresAt: options.expiresAt ?? null,
     },
@@ -82,8 +84,11 @@ export async function listApiKeys(userId: string) {
 }
 
 /** API keys. Every account’s keys, for the admin list. */
-export async function listPlatformApiKeys(query: Record<string, unknown> = {}) {
-  const { page, limit, skip } = parsePagination(query, { limit: 30 });
+export async function listPlatformApiKeys(
+  query: Record<string, unknown> = {},
+  paginationDefaults: { page?: number; limit?: number; maxLimit?: number } = {},
+) {
+  const { page, limit, skip } = parsePagination(query, { limit: 30, ...paginationDefaults });
   const where: Prisma.ApiKeyWhereInput = {};
   if (typeof query.status === 'string' && query.status.trim()) {
     where.status = query.status.trim() as ApiKeyStatus;
@@ -112,6 +117,43 @@ export async function listPlatformApiKeys(query: Record<string, unknown> = {}) {
   ]);
 
   return { items, pagination: paginationMeta(page, limit, total) };
+}
+
+/** Admin. Full API key for copy (stored encrypted at creation). */
+export async function revealApiKeySecretForAdmin(
+  keyId: string,
+  meta: { actorUserId?: string; ipAddress?: string | null; userAgent?: string | null } = {},
+) {
+  const record = await prisma.apiKey.findUnique({
+    where: { id: keyId },
+    select: { id: true, name: true, keyPrefix: true, keySecretEnc: true },
+  });
+  if (!record) {
+    throw new AppError('API key not found', 404, 'NOT_FOUND');
+  }
+  if (!record.keySecretEnc) {
+    throw new AppError(
+      'This key was created before admin copy was enabled. Create a new key to copy the secret.',
+      404,
+      'NO_STORED_SECRET',
+    );
+  }
+  const key = decryptApiKeySecret(record.keySecretEnc);
+  if (!key) {
+    throw new AppError('Could not decrypt API key secret', 500, 'DECRYPT_FAILED');
+  }
+
+  await writeAuditLog({
+    actorUserId: meta.actorUserId,
+    action: 'API_KEY_REVEALED',
+    targetType: 'ApiKey',
+    targetId: record.id,
+    description: `Admin revealed API key ${record.name} (${record.keyPrefix}…)`,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+  });
+
+  return { key, name: record.name, prefix: record.keyPrefix };
 }
 
 async function getOwnedKey(userId: string, keyId: string) {

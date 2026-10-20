@@ -27,7 +27,7 @@
         <div><dt>Plan</dt><dd><%= planLabelFn(account.plan) %></dd></div>
         <div><dt>Status</dt><dd><span class="badge badge-<%= account.isActive ? 'ok' : 'off' %>"><%= account.isActive ? 'Active' : 'Suspended' %></span></dd></div>
         <div><dt>Created</dt><dd><%= formatDate(account.createdAt) %></dd></div>
-        <div><dt>API keys</dt><dd><%= account._count.apiKeys %></dd></div>
+        <div><dt>API keys</dt><dd><%= account._count.apiKeys %> · <a href="/admin/api-keys?user=<%= encodeURIComponent(account.email) %>">View all</a></dd></div>
       </dl>
     </div>
   </div>
@@ -79,6 +79,7 @@
             <td><%= formatDate(k.expiresAt) %></td>
             <td>
               <div class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline" data-reveal-api-key="<%= k.id %>">Copy secret</button>
                 <% if (k.status !== 'ACTIVE') { %>
                   <button
                     type="button"

@@ -93,6 +93,39 @@
     if (e.target === modal) modal.classList.remove('open');
   });
 
+  document.addEventListener('click', async function (event) {
+    const btn = event.target.closest('[data-reveal-api-key]');
+    if (!btn || !modal || !keyInput) return;
+
+    const keyId = btn.getAttribute('data-reveal-api-key');
+    if (!keyId) return;
+
+    event.preventDefault();
+    const prevText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Loading…';
+
+    try {
+      const response = await fetch('/admin/api-keys/' + encodeURIComponent(keyId) + '/secret', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.success) {
+        const msg = payload.error?.message || 'Could not load API key';
+        window.alert(msg);
+        return;
+      }
+      keyInput.value = payload.data.key;
+      modal.classList.add('open');
+    } catch (_err) {
+      window.alert('Could not load API key');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
+  });
+
   // Profile edit modal
   const profileModal = document.getElementById('profileModal');
   const openProfileBtn = document.getElementById('openProfileModal');
@@ -506,7 +539,8 @@
   const verifyAmount = document.getElementById('verifyAmount');
   const verifySender = document.getElementById('verifySender');
   const verifyReceiver = document.getElementById('verifyReceiver');
-  const VERIFY_FORM_STORAGE_KEY = 'marakiPay.verifyForm.v1';
+  const VERIFY_FORM_STORAGE_KEY =
+    (verifyForm && verifyForm.dataset.verifyDraftKey) || 'marakiPay.verifyForm.v1';
   const VERIFY_DEFAULT_PROVIDER = 'TELEBIRR';
 
   function readVerifyFormDraft() {
@@ -662,7 +696,10 @@
 
     saveVerifyFormDraft();
 
-    fetch('/app/verify', {
+    const verifyEndpoint =
+      (verifyForm && verifyForm.dataset.verifyEndpoint) || '/app/verify';
+
+    fetch(verifyEndpoint, {
       method: 'POST',
       credentials: 'same-origin',
       headers: {

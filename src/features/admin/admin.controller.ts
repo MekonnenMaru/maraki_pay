@@ -23,7 +23,17 @@ import {
 } from '../providers/provider.service';
 import { listVerifications, getVerificationDetail, deleteVerification } from '../verification/verification.service';
 import { getUsageAnalytics } from '../usage/usage.service';
-import { listPlatformApiKeys } from '../api-keys/apiKey.service';
+import {
+  createApiKey,
+  listApiKeys,
+  listPlatformApiKeys,
+  revealApiKeySecretForAdmin,
+} from '../api-keys/apiKey.service';
+import {
+  executeWebVerify,
+  loadVerifyProviders,
+  verifyWantsJson,
+} from '../verification/verify-web.handler';
 import { listAuditLogs } from '../audit/audit.service';
 import { listWebhookEvents, getWebhookEvent } from '../webhooks/webhook.service';
 import {
@@ -396,19 +406,159 @@ export function platformCreditAction(req: Request, res: Response) {
   );
 }
 
-/** Admin. Every API key. */
+function parseKeyExpiry(value: unknown): Date | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function adminAutoKeyName(): string {
+  const now = new Date();
+  const date = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `Admin API Key ${date} ${time}`;
+}
+
+/** Admin. Live verify (same flow as subscribers). */
+export async function adminVerifyPage(req: Request, res: Response) {
+  const providers = await loadVerifyProviders();
+  res.render('pages/admin/verify', {
+    ...adminLocals(req, {
+      title: 'Verify',
+      pageTitle: 'Verify a payment',
+      pageSubtitle: 'Run a live check using your admin account quota and credits',
+      activeNav: 'verify',
+    }),
+    providers,
+  });
+}
+
+/** Admin. POST handler for the verify workbench. */
+export async function adminVerifyAction(req: Request, res: Response) {
+  const wantsJson = verifyWantsJson(req);
+
+  try {
+    const result = await executeWebVerify(req, '/admin/verify');
+    if (wantsJson) {
+      return res.json({ success: true, data: result });
+    }
+    const providers = await loadVerifyProviders();
+    return res.render('pages/admin/verify', {
+      ...adminLocals(req, {
+        title: 'Verify',
+        pageTitle: 'Verify a payment',
+        pageSubtitle: 'Run a live check using your admin account quota and credits',
+        activeNav: 'verify',
+      }),
+      providers,
+    });
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Verification failed';
+    const code = err instanceof AppError ? err.code : 'VERIFICATION_FAILED';
+    const status = err instanceof AppError ? err.statusCode : 500;
+
+    if (wantsJson) {
+      return res.status(status).json({
+        success: false,
+        error: { message, code },
+      });
+    }
+
+    const providers = await loadVerifyProviders();
+    return res.render('pages/admin/verify', {
+      ...adminLocals(req, {
+        title: 'Verify',
+        pageTitle: 'Verify a payment',
+        pageSubtitle: 'Run a live check using your admin account quota and credits',
+        activeNav: 'verify',
+        error: message,
+      }),
+      providers,
+    });
+  }
+}
+
+/** Admin. Every API key plus this admin’s own keys. */
 export async function apiKeysPage(req: Request, res: Response) {
-  const result = await listPlatformApiKeys(req.query as Record<string, unknown>);
+  const query = req.query as Record<string, unknown>;
+  const [result, myKeys] = await Promise.all([
+    listPlatformApiKeys(query, { limit: 50, maxLimit: 500 }),
+    listApiKeys(req.user!.id),
+  ]);
   res.render('pages/admin/api-keys', {
     ...adminLocals(req, {
       title: 'API Keys',
       pageTitle: 'API Keys',
-      pageSubtitle: 'Inspect key metadata — full secrets are never stored',
+      pageSubtitle: 'All platform keys and your admin credentials',
       activeNav: 'api-keys',
     }),
     ...result,
+    myKeys,
+    newKey: null,
     filters: req.query,
   });
+}
+
+/** Admin. Creates an API key for the signed-in admin (secret shown once). */
+export async function adminCreateApiKeyAction(req: Request, res: Response) {
+  try {
+    const name = String(req.body.name || '').trim() || adminAutoKeyName();
+    const newKey = await createApiKey(req.user!.id, name, {
+      expiresAt: parseKeyExpiry(req.body.expiresAt),
+      ...actor(req),
+    });
+    const query = req.query as Record<string, unknown>;
+    const [result, myKeys] = await Promise.all([
+      listPlatformApiKeys(query, { limit: 50, maxLimit: 500 }),
+      listApiKeys(req.user!.id),
+    ]);
+    return res.render('pages/admin/api-keys', {
+      ...adminLocals(req, {
+        title: 'API Keys',
+        pageTitle: 'API Keys',
+        pageSubtitle: 'All platform keys and your admin credentials',
+        activeNav: 'api-keys',
+        message: 'API key created — copy the secret now',
+      }),
+      ...result,
+      myKeys,
+      newKey,
+      filters: req.query,
+    });
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Failed to create key';
+    const query = req.query as Record<string, unknown>;
+    const [result, myKeys] = await Promise.all([
+      listPlatformApiKeys(query, { limit: 50, maxLimit: 500 }),
+      listApiKeys(req.user!.id),
+    ]);
+    return res.render('pages/admin/api-keys', {
+      ...adminLocals(req, {
+        title: 'API Keys',
+        pageTitle: 'API Keys',
+        pageSubtitle: 'All platform keys and your admin credentials',
+        activeNav: 'api-keys',
+        error: message,
+      }),
+      ...result,
+      myKeys,
+      newKey: null,
+      filters: req.query,
+    });
+  }
+}
+
+/** Admin. Returns full API key secret for copy (audited). */
+export async function revealApiKeySecretAction(req: Request, res: Response) {
+  try {
+    const data = await revealApiKeySecretForAdmin(String(req.params.id), actor(req));
+    return res.json({ success: true, data });
+  } catch (err) {
+    const message = err instanceof AppError ? err.message : 'Could not load key';
+    const code = err instanceof AppError ? err.code : 'REVEAL_FAILED';
+    const status = err instanceof AppError ? err.statusCode : 500;
+    return res.status(status).json({ success: false, error: { message, code } });
+  }
 }
 
 /** Admin. Locks an API key. */

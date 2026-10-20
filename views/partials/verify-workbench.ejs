@@ -1,0 +1,60 @@
+<% const _verifyPostUrl = typeof verifyPostUrl === 'string' ? verifyPostUrl : '/app/verify'; %>
+<% const _verifyDraftKey = typeof verifyDraftKey === 'string' ? verifyDraftKey : 'marakiPay.verifyForm.v1'; %>
+
+<div class="split-grid">
+  <div class="panel">
+    <div class="panel-head"><h2>Transaction details</h2></div>
+    <div class="panel-body">
+      <form
+        method="POST"
+        action="<%= _verifyPostUrl %>"
+        id="verifyForm"
+        data-verify-endpoint="<%= _verifyPostUrl %>"
+        data-verify-draft-key="<%= _verifyDraftKey %>"
+      >
+        <div class="form-group">
+          <label for="verifyProvider">Provider</label>
+          <select name="provider" id="verifyProvider" class="input" required>
+            <% providers.forEach(function (p) { %>
+              <option value="<%= p.code %>"<%= String(p.code).toUpperCase() === 'TELEBIRR' ? ' selected' : '' %>><%= p.name %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="verifyReference">Transaction / reference ID</label>
+          <input type="text" name="reference" id="verifyReference" class="input" placeholder="e.g. FT1234567890 or DJK83H32X0" required>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-ghost verify-more-toggle" id="verifyMoreToggle" aria-expanded="false">
+          More options
+        </button>
+
+        <div class="verify-more-options" id="verifyMoreOptions">
+          <div class="form-group">
+            <label for="verifyAmount">Expected amount <span class="muted">(optional)</span></label>
+            <input type="number" name="amount" id="verifyAmount" class="input" step="0.01" placeholder="500.00">
+          </div>
+          <div class="form-group">
+            <label for="verifySender">Expected sender <span class="muted">(optional)</span></label>
+            <input type="text" name="sender" id="verifySender" class="input" placeholder="Payer name or phone">
+          </div>
+          <div class="form-group">
+            <label for="verifyReceiver">Expected receiver <span class="muted">(optional)</span></label>
+            <input type="text" name="receiver" id="verifyReceiver" class="input" placeholder="Account or phone number">
+          </div>
+        </div>
+
+        <button type="submit" class="btn" id="verifySubmitBtn">Run verification</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Result</h2></div>
+    <div class="panel-body" id="verifyResultPanel">
+      <div class="empty" id="verifyResultEmpty">
+        <p>Submit a reference to see the live API result.</p>
+      </div>
+    </div>
+  </div>
+</div>

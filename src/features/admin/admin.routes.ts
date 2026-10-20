@@ -21,6 +21,10 @@ import {
   creditsPage,
   platformCreditAction,
   apiKeysPage,
+  adminCreateApiKeyAction,
+  adminVerifyPage,
+  adminVerifyAction,
+  revealApiKeySecretAction,
   lockKeyAction,
   enableKeyAction,
   disableKeyAction,
@@ -80,7 +84,12 @@ router.get('/usage', usagePage);
 router.get('/credits', creditsPage);
 router.post('/credits', platformCreditAction);
 
+router.get('/verify', adminVerifyPage);
+router.post('/verify', adminVerifyAction);
+
 router.get('/api-keys', apiKeysPage);
+router.post('/api-keys', adminCreateApiKeyAction);
+router.get('/api-keys/:id/secret', revealApiKeySecretAction);
 router.post('/api-keys/:id/lock', lockKeyAction);
 router.post('/api-keys/:id/enable', enableKeyAction);
 router.post('/api-keys/:id/disable', disableKeyAction);

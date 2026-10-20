@@ -1,17 +1,75 @@
 <%- include('../../partials/app-shell-start') %>
 
+<div class="tip-banner">Admins can copy any key created after this update. Older keys must be regenerated. Reveal actions are audit-logged.</div>
+
+<div class="panel" style="margin-bottom:1rem">
+  <div class="panel-head"><h2>Your admin API keys</h2></div>
+  <div class="panel-body">
+    <p class="muted" style="margin-top:0">Create keys tied to your admin account for testing the API (same as a subscriber).</p>
+    <form method="POST" action="/admin/api-keys" class="inline-form">
+      <input class="input" type="text" name="name" placeholder="Key name (optional)">
+      <input class="input" type="datetime-local" name="expiresAt" title="Optional expiration">
+      <button class="btn" type="submit">Generate key</button>
+    </form>
+  </div>
+</div>
+
+<% if (myKeys && myKeys.length > 0) { %>
+<div class="panel" style="margin-bottom:1rem">
+  <div class="panel-head"><h2>Your keys</h2></div>
+  <div class="panel-body flush">
+    <div class="table-scroll"><table class="data-table">
+      <thead>
+        <tr><th>Name</th><th>Prefix</th><th>Status</th><th>Created</th><th>Last used</th><th>Expires</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% myKeys.forEach(function (k) { %>
+          <tr>
+            <td><strong><%= k.name %></strong></td>
+            <td><code><%= k.keyPrefix %>••••</code></td>
+            <td><span class="badge badge-<%= badgeClass(k.status) %>"><%= k.status %></span></td>
+            <td><%= formatDate(k.createdAt) %></td>
+            <td><%= formatDate(k.lastUsedAt) %></td>
+            <td><%= formatDate(k.expiresAt) %></td>
+            <td>
+              <div class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline" data-reveal-api-key="<%= k.id %>">Copy secret</button>
+                <% if (k.status !== 'ACTIVE') { %>
+                  <button type="button" class="btn btn-sm btn-outline" data-open-modal="confirmActionModal" data-action="/admin/api-keys/<%= k.id %>/enable" data-title="Enable API key" data-message="Enable “<%= k.name %>”?" data-submit="Enable" data-back="/admin/api-keys">Enable</button>
+                <% } %>
+                <% if (k.status === 'ACTIVE') { %>
+                  <button type="button" class="btn btn-sm btn-outline" data-open-modal="confirmActionModal" data-action="/admin/api-keys/<%= k.id %>/lock" data-title="Lock API key" data-message="Lock “<%= k.name %>”?" data-submit="Lock" data-danger="1" data-back="/admin/api-keys">Lock</button>
+                  <button type="button" class="btn btn-sm btn-ghost-danger" data-open-modal="confirmActionModal" data-action="/admin/api-keys/<%= k.id %>/disable" data-title="Disable API key" data-message="Disable “<%= k.name %>”?" data-submit="Disable" data-danger="1" data-back="/admin/api-keys">Disable</button>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+  </div>
+</div>
+<% } %>
+
+<div class="panel-head" style="margin-bottom:.5rem"><h2>All platform API keys</h2></div>
+
 <form class="filter-bar" method="GET" action="/admin/api-keys">
   <div class="filter-bar-row">
-    <input class="input input-compact input-grow" name="user" value="<%= filters.user || '' %>" placeholder="Owner">
+    <input class="input input-compact input-grow" name="user" value="<%= filters.user || '' %>" placeholder="Owner name or email">
     <select class="input input-compact" name="status">
       <option value="">All statuses</option>
       <% ['ACTIVE','LOCKED','DISABLED'].forEach(function (s) { %>
         <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option>
       <% }); %>
     </select>
+    <select class="input input-compact" name="limit">
+      <% [50, 100, 200, 500].forEach(function (n) { %>
+        <option value="<%= n %>" <%= String(filters.limit || pagination.limit) === String(n) ? 'selected' : '' %>><%= n %> per page</option>
+      <% }); %>
+    </select>
     <button class="btn btn-sm" type="submit">Apply</button>
     <% if (filters.user || filters.status) { %>
-      <a class="btn btn-sm btn-outline" href="/admin/api-keys">Clear</a>
+      <a class="btn btn-sm btn-outline" href="/admin/api-keys">Clear filters</a>
     <% } %>
   </div>
 </form>
@@ -39,6 +97,7 @@
             <td><%= formatDate(k.expiresAt) %></td>
             <td>
               <div class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline" data-reveal-api-key="<%= k.id %>">Copy secret</button>
                 <% if (k.status !== 'ACTIVE') { %>
                   <button
                     type="button"
