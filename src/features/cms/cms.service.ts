@@ -107,8 +107,8 @@ export async function ensureSiteDefaults(client: PrismaClient | typeof prisma = 
 /** Seed remote sample images into the media library (idempotent). */
 export async function ensureSampleMedia(client: PrismaClient | typeof prisma = prisma) {
   for (const sample of SAMPLE_SITE_IMAGES) {
-    const exists = await client.siteMedia.findFirst({ where: { filename: sample.filename } });
-    if (!exists) {
+    const row = await client.siteMedia.findFirst({ where: { filename: sample.filename } });
+    if (!row) {
       await client.siteMedia.create({
         data: {
           filename: sample.filename,
@@ -119,13 +119,29 @@ export async function ensureSampleMedia(client: PrismaClient | typeof prisma = p
           alt: sample.alt,
         },
       });
+      continue;
+    }
+
+    const needsSync =
+      row.url !== sample.url ||
+      row.originalName !== sample.originalName ||
+      row.alt !== sample.alt ||
+      row.sizeBytes !== sample.sizeBytes;
+    if (needsSync) {
+      await client.siteMedia.update({
+        where: { id: row.id },
+        data: {
+          url: sample.url,
+          originalName: sample.originalName,
+          alt: sample.alt,
+          sizeBytes: sample.sizeBytes,
+        },
+      });
     }
   }
 
   const content = await client.siteContent.findUnique({ where: { id: SITE_CONTENT_ID } });
   const preferredHero = SAMPLE_SITE_IMAGES[0].url;
-  // Always prefer the face-forward local sample for demo installs
-  // unless an admin already set a custom non-sample hero.
   const sampleUrls = new Set<string>(SAMPLE_SITE_IMAGES.map((s) => s.url));
   const knownLegacy = [
     '/uploads/sample-hero-merchant.jpg',
@@ -139,12 +155,14 @@ export async function ensureSampleMedia(client: PrismaClient | typeof prisma = p
       knownLegacy.includes(content.heroImageUrl) ||
       [...sampleUrls].some((u) => u !== preferredHero && content.heroImageUrl === u))
   ) {
-    // Only auto-switch when empty or still on a previous sample URL
     const isCustom =
       !!content.heroImageUrl &&
       !knownLegacy.includes(content.heroImageUrl) &&
       !sampleUrls.has(content.heroImageUrl);
-    if (!isCustom) {
+    const needsHero =
+      !isCustom &&
+      (content.heroImageUrl !== preferredHero || content.showReceiptCard !== false);
+    if (needsHero) {
       await client.siteContent.update({
         where: { id: SITE_CONTENT_ID },
         data: {
@@ -153,18 +171,6 @@ export async function ensureSampleMedia(client: PrismaClient | typeof prisma = p
         },
       });
     }
-  }
-
-  for (const sample of SAMPLE_SITE_IMAGES) {
-    await client.siteMedia.updateMany({
-      where: { filename: sample.filename },
-      data: {
-        url: sample.url,
-        originalName: sample.originalName,
-        alt: sample.alt,
-        sizeBytes: sample.sizeBytes,
-      },
-    });
   }
 }
 

@@ -125,10 +125,10 @@ function assertAutoVerifyReady(mode: PaymentVerificationMode, providerCode: stri
 /** Payments. Creates the built-in payment methods when they are missing. */
 export async function ensurePaymentMethodDefaults(client: PrismaClient | typeof prisma = prisma) {
   for (const method of DEFAULT_METHODS) {
-    await client.paymentMethod.upsert({
-      where: { code: method.code },
-      update: {},
-      create: { ...method, isActive: true },
+    const exists = await client.paymentMethod.findUnique({ where: { code: method.code } });
+    if (exists) continue;
+    await client.paymentMethod.create({
+      data: { ...method, isActive: true },
     });
   }
 }
