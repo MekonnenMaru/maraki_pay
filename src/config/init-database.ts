@@ -1,7 +1,6 @@
-import { execSync } from 'child_process';
-import path from 'path';
 import mysql from 'mysql2/promise';
 import { env } from '../config/env';
+import { syncPrismaDatabase } from './db-sync';
 import { logger } from '../shared/utils/logger';
 
 function assertSafeDatabaseName(name: string): string {
@@ -14,7 +13,7 @@ function assertSafeDatabaseName(name: string): string {
 /** Database. Creates the MySQL database when it is missing. */
 export async function ensureDatabaseExists(): Promise<void> {
   if (env.NODE_ENV === 'production') {
-    // Managed MySQL (Plesk, remote host): database already exists; CREATE DATABASE often denied.
+    // Managed MySQL (remote host): database already exists; CREATE DATABASE often denied.
     logger.info('Skipping CREATE DATABASE in production');
     return;
   }
@@ -38,35 +37,25 @@ export async function ensureDatabaseExists(): Promise<void> {
   }
 }
 
-/** Database. Applies the Prisma schema. */
+/** Database. Applies the Prisma schema and regenerates the client. */
 export function syncDatabaseSchema(): void {
   const runPush =
     env.NODE_ENV !== 'production' || process.env.RUN_DB_PUSH === 'true' || process.env.RUN_DB_PUSH === '1';
 
   if (!runPush) {
     logger.info(
-      'Skipping prisma db push on startup in production (run `npm run db:push` once, or set RUN_DB_PUSH=true)',
+      'Skipping database sync on startup in production (run `npm run db` after deploy, or set RUN_DB_PUSH=true)',
     );
     return;
   }
 
-  const projectRoot = path.resolve(__dirname, '../..');
-
   try {
-    const prismaCli =
-      process.platform === 'win32'
-        ? path.join(projectRoot, 'node_modules', '.bin', 'prisma.cmd')
-        : path.join(projectRoot, 'node_modules', '.bin', 'prisma');
-    execSync(`"${prismaCli}" db push --skip-generate`, {
-      cwd: projectRoot,
-      stdio: 'inherit',
-      env: process.env,
-    });
-    logger.info('Database schema synced');
+    syncPrismaDatabase();
+    logger.info('Database schema synced and Prisma client generated');
   } catch (error) {
-    logger.error({ error }, 'prisma db push failed');
+    logger.error({ error }, 'Database sync failed');
     if (env.NODE_ENV === 'production') {
-      logger.warn('Continuing without schema sync — fix DB or run db push manually');
+      logger.warn('Continuing without schema sync — run `npm run db` manually');
       return;
     }
     throw error;

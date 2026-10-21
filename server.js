@@ -1,5 +1,5 @@
 /**
- * Plesk / hosting entry point. Run `npm run build` before start.
+ * Production hosting entry point. Run `npm run deploy` (or `npm run build`) before start.
  * Application logic lives in dist/server.js (compiled from src/server.ts).
  */
 const fs = require('fs');

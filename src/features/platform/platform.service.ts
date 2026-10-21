@@ -47,7 +47,7 @@ export async function ensurePlatformSettings(): Promise<PlatformSettings> {
   try {
     const client = platformClient();
     if (!client?.findUnique) {
-      logger.warn('Prisma client missing platformSettings — run npm run db:generate');
+      logger.warn('Prisma client missing platformSettings — run npm run db');
       return defaultPlatformSettings();
     }
 
@@ -68,7 +68,7 @@ export async function ensurePlatformSettings(): Promise<PlatformSettings> {
     if (isPlatformSettingsUnavailable(err)) {
       logger.warn(
         { err },
-        'PlatformSettings table missing — using defaults until npm run db:push is run',
+        'PlatformSettings table missing — using defaults until npm run db is run',
       );
       return defaultPlatformSettings();
     }
@@ -116,7 +116,7 @@ export async function updatePlatformRegistration(input: Record<string, unknown>)
   } catch (err) {
     if (isPlatformSettingsUnavailable(err)) {
       throw new AppError(
-        'Platform settings table is not ready. Run npm run db:push on the server, then try again.',
+        'Platform settings table is not ready. Run npm run db on the server, then try again.',
         503,
         'SCHEMA_NOT_READY',
       );
