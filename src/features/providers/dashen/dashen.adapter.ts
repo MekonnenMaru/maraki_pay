@@ -3,6 +3,7 @@ import { PaymentProviderAdapter, ProviderResult, VerificationInput } from '../pr
 import { fetchBuffer, fetchText } from '../shared/provider-utils';
 import { extractPdfText } from '../shared/pdf-utils';
 import {
+  dashenReceiptUrl,
   extractDashenReference,
   isDashenReference,
   parseDashenReceiptHtml,
@@ -23,7 +24,7 @@ export const dashenProvider: PaymentProviderAdapter = {
       return { verified: false, status: VerificationStatus.NOT_FOUND, currency: 'ETB' };
     }
 
-    const url = `https://receipt.dashensuperapp.com/receipt/${reference}`;
+    const url = dashenReceiptUrl(reference);
     const html = await fetchText(url);
     if (html) {
       const fromHtml = parseDashenReceiptHtml(html, reference);
@@ -37,7 +38,12 @@ export const dashenProvider: PaymentProviderAdapter = {
           receiver: fromHtml.receiverAccount,
           receiverName: fromHtml.receiverName,
           transactionDate: fromHtml.transactionDate ?? undefined,
-          raw: { provider: 'Dashen Bank', source: 'dashen_html', ...fromHtml },
+          raw: {
+            provider: 'Dashen Bank',
+            source: 'dashen_html',
+            ...fromHtml,
+            creditedPartyName: fromHtml.receiverName,
+          },
         };
       }
     }
@@ -81,7 +87,12 @@ export const dashenProvider: PaymentProviderAdapter = {
       receiver: receipt.receiverAccount,
       receiverName: receipt.receiverName,
       transactionDate: receipt.transactionDate ?? undefined,
-      raw: { provider: 'Dashen Bank', source: 'dashen_pdf', ...receipt },
+      raw: {
+        provider: 'Dashen Bank',
+        source: 'dashen_pdf',
+        ...receipt,
+        creditedPartyName: receipt.receiverName,
+      },
     };
   },
 };

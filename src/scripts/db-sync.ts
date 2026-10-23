@@ -1,9 +1,10 @@
 import 'dotenv/config';
 import '../config/env';
-import { syncPrismaDatabase } from '../config/db-sync';
+import { generatePrismaClient, syncPrismaDatabase } from '../config/db-sync';
 
 try {
   syncPrismaDatabase();
+  generatePrismaClient();
   console.log('Database sync complete (schema applied + Prisma client generated)');
   process.exit(0);
 } catch (error) {

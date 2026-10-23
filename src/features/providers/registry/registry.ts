@@ -4,6 +4,7 @@ import { cbeProvider } from '../cbe/cbe.adapter';
 import { cbeBirrProvider } from '../cbebirr/cbebirr.adapter';
 import { dashenProvider } from '../dashen/dashen.adapter';
 import { boaProvider } from '../boa/boa.adapter';
+import { resolveBoaSuffix } from '../boa/boa.parser';
 import { awashProvider } from '../awash/awash.adapter';
 import { mpesaProvider } from '../mpesa/mpesa.adapter';
 
@@ -88,7 +89,7 @@ export function detectProvider(
   if (cbeProvider.matches(ref, hints)) {
     return suffix.length === 5 ? 'abyssinia' : 'cbe';
   }
-  if (boaProvider.matches(ref, hints) && suffix.length === 5) return 'abyssinia';
+  if (boaProvider.matches(ref, hints) && (suffix.length === 5 || resolveBoaSuffix(ref))) return 'abyssinia';
   if (options.phoneNumber && cbeBirrProvider.matches(ref, hints)) return 'cbebirr';
   if (telebirrProvider.matches(ref, hints)) return 'telebirr';
   if (cbeBirrProvider.matches(ref, hints) && options.phoneNumber) return 'cbebirr';

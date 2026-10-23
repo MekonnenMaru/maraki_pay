@@ -109,12 +109,25 @@ export async function verifyDirect(
         accountSuffix: input.accountSuffix ?? input.suffix,
         suffix: input.suffix ?? input.accountSuffix,
         phoneNumber: input.phoneNumber,
-        receiver: input.phoneNumber || undefined,
+        receiver: providerKey === 'cbebirr' ? undefined : input.phoneNumber || undefined,
       },
       { ...context, endpoint: context.endpoint ?? '/verify' },
     );
 
     if (!result.verified) {
+      if (
+        result.rawResponse?.error === 'MISSING_PHONE_NUMBER' ||
+        result.rawResponse?.error === 'MISSING_ACCOUNT_SUFFIX'
+      ) {
+        return {
+          status: 400,
+          body: toDirectErrorResponse(
+            result.errorMessage ||
+              'This bank needs another field. Check the docs for this route.',
+          ),
+        };
+      }
+
       return {
         status: 404,
         body: {

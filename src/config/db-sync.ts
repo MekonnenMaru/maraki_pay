@@ -12,10 +12,24 @@ function projectRoot(): string {
   return path.resolve(__dirname, '../..');
 }
 
-/** Database. Applies schema to MySQL and regenerates the Prisma client (always both). */
+/**
+ * Database. Applies the Prisma schema.
+ * Skips client generation: this process already has the Windows query engine open,
+ * and `prisma generate` cannot replace that file (EPERM).
+ * Regenerate with `pnpm db:generate` while the dev server is stopped.
+ */
 export function syncPrismaDatabase(): void {
   const prisma = prismaCliPath();
   const cwd = projectRoot();
-  execSync(`"${prisma}" db push`, { cwd, stdio: 'inherit', env: process.env });
-  execSync(`"${prisma}" generate`, { cwd, stdio: 'inherit', env: process.env });
+  execSync(`"${prisma}" db push --skip-generate`, { cwd, stdio: 'inherit', env: process.env });
+}
+
+/** Database. Regenerates the Prisma client. Stop `pnpm run dev` first on Windows. */
+export function generatePrismaClient(): void {
+  const prisma = prismaCliPath();
+  execSync(`"${prisma}" generate`, {
+    cwd: projectRoot(),
+    stdio: 'inherit',
+    env: process.env,
+  });
 }

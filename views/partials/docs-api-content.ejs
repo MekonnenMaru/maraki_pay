@@ -90,12 +90,12 @@ Content-Type: application/json</code></pre>
         <tr>
           <td>Bank of Abyssinia</td>
           <td><code>POST /verify-abyssinia</code></td>
-          <td><code>reference</code> — the FT number, for example <code><%= ex.boaRef %></code>. Also send <code>accountSuffix</code>: the last 5 digits of the account.</td>
+          <td><code>reference</code> — the FT number, for example <code><%= ex.boaRef %></code>, or the slip link. Also send <code>accountSuffix</code>, the last 5 digits of the account, unless the slip link already includes them. The masked account in an SMS, such as <code>1*67</code>, is not that suffix.</td>
         </tr>
         <tr>
           <td>CBE Birr</td>
           <td><code>POST /verify-cbebirr</code></td>
-          <td><code>reference</code> — the receipt number, for example <code><%= ex.cbeBirrRef %></code>. Also send <code>phoneNumber</code> in 251 format.</td>
+          <td><code>reference</code> — the receipt number (10–12 characters), for example <code><%= ex.cbeBirrRef %></code>. Also send <code>phoneNumber</code>, the <code>PH</code> value from the receipt link, in 251 format.</td>
         </tr>
         <tr>
           <td>M-Pesa</td>

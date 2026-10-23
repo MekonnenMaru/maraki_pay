@@ -6,6 +6,7 @@ import {
 import { prisma } from '../../config/database';
 import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { getProviderAdapter, normalizeProviderReference } from '../providers/registry/registry';
+import { extractBoaReference, resolveBoaSuffix } from '../providers/boa/boa.parser';
 import { getActiveProviderByCode } from '../providers/provider.service';
 import { applyCreditChange, getPurchasedTopUpThisMonth } from '../credits/credit.service';
 import { ensureActiveSubscription } from '../subscription/subscription.service';
@@ -191,7 +192,12 @@ export async function verifyTransaction(
   context: VerifyContext = {},
 ): Promise<VerifyResult> {
   const provider = await getActiveProviderByCode(input.provider);
-  const reference = normalizeProviderReference(provider.code, input.reference);
+  const boaReference = provider.code === 'BOA' ? extractBoaReference(input.reference) : null;
+  const reference = boaReference ?? normalizeProviderReference(provider.code, input.reference);
+  const boaSuffix =
+    provider.code === 'BOA'
+      ? resolveBoaSuffix(input.reference, input.accountSuffix ?? input.suffix)
+      : null;
   const startedAt = Date.now();
 
   const existing = await prisma.verification.findUnique({
@@ -217,8 +223,8 @@ export async function verifyTransaction(
       receiver: input.receiver,
       sender: input.sender,
       transactionDate: input.transactionDate,
-      accountSuffix: input.accountSuffix ?? input.suffix,
-      suffix: input.suffix ?? input.accountSuffix,
+      accountSuffix: boaSuffix ?? input.accountSuffix ?? input.suffix,
+      suffix: boaSuffix ?? input.suffix ?? input.accountSuffix,
       phoneNumber: input.phoneNumber,
     });
   } catch (err) {
@@ -242,6 +248,9 @@ export async function verifyTransaction(
       ? VerificationAttemptStatus.NOT_FOUND
       : VerificationAttemptStatus.FAILED;
 
+  const providerMessage =
+    result.raw && typeof result.raw.message === 'string' ? result.raw.message : null;
+
   const verificationData = {
     status,
     amount: result.amount ?? null,
@@ -256,7 +265,9 @@ export async function verifyTransaction(
     errorCode: verified ? null : adapterError ? 'PROVIDER_ERROR' : status,
     errorMessage: verified
       ? null
-      : adapterError || (status === VerificationStatus.NOT_FOUND ? 'Payment not found' : 'Verification failed'),
+      : adapterError ||
+        providerMessage ||
+        (status === VerificationStatus.NOT_FOUND ? 'Payment not found' : 'Verification failed'),
     responseTimeMs,
     apiKeyId: context.apiKeyId ?? null,
   };

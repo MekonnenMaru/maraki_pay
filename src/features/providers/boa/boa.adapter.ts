@@ -32,7 +32,8 @@ export const boaProvider: PaymentProviderAdapter = {
           provider: 'Bank of Abyssinia',
           reference,
           error: 'MISSING_ACCOUNT_SUFFIX',
-          message: 'BOA receipts require accountSuffix (last 5 digits of account).',
+          message:
+            'Bank of Abyssinia needs accountSuffix, the last 5 digits of the account. A slip link already includes them.',
         },
       };
     }
@@ -67,7 +68,12 @@ export const boaProvider: PaymentProviderAdapter = {
       receiver: receipt.receiverAccount,
       receiverName: receipt.receiverName,
       transactionDate: receipt.transactionDate ?? undefined,
-      raw: { provider: 'Bank of Abyssinia', source: 'boa_json_api', ...receipt },
+      raw: {
+        provider: 'Bank of Abyssinia',
+        source: 'boa_json_api',
+        ...receipt,
+        creditedPartyName: receipt.receiverName,
+      },
     };
   },
 };

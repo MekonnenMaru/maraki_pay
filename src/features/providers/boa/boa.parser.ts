@@ -19,18 +19,44 @@ type BoaApiResponse = {
   body?: Array<Record<string, string>>;
 };
 
+const BOA_FT = /^FT[A-Z0-9]{10}$/;
+const BOA_COMBINED = /^(FT[A-Z0-9]{10})(\d{5})$/;
+
+function splitBoaToken(token: string): { reference: string; suffix: string | null } | null {
+  const upper = token.toUpperCase();
+  const combined = upper.match(BOA_COMBINED);
+  if (combined?.[1] && combined[2]) return { reference: combined[1], suffix: combined[2] };
+  if (BOA_FT.test(upper)) return { reference: upper, suffix: null };
+  return null;
+}
+
+function slipToken(input: string): string | null {
+  const match = input.match(/cs\.bankofabyssinia\.com\/slip\/\?trx=([A-Z0-9]+)/i);
+  return match?.[1]?.toUpperCase() ?? null;
+}
+
+/** Bank of Abyssinia. `14/10/26 21:13` is 14 Oct 2026, 21:13 in Ethiopia. */
+function parseBoaDate(raw: string): Date | null {
+  const match = raw.trim().match(/^(\d{2})\/(\d{2})\/(\d{2,4})\s+(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return null;
+  const [, dd, mm, yy, hh, min, ss] = match;
+  const year = yy.length === 2 ? `20${yy}` : yy;
+  const date = new Date(`${year}-${mm}-${dd}T${hh}:${min}:${ss ?? '00'}+03:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 /** Bank of Abyssinia. FT number, or the id inside a slip link. */
 export function extractBoaReference(input: string): string | null {
   const trimmed = input.trim();
-  const urlMatch = trimmed.match(/cs\.bankofabyssinia\.com\/slip\/\?trx=([A-Z0-9]+)/i);
-  if (urlMatch?.[1]) {
-    const token = urlMatch[1].toUpperCase();
-    return token.startsWith('FT') ? token.slice(0, 12) : token;
-  }
+  if (!trimmed) return null;
+
+  const fromSlip = slipToken(trimmed);
+  if (fromSlip) return splitBoaToken(fromSlip)?.reference ?? null;
+  if (/bankofabyssinia\.com/i.test(trimmed)) return null;
 
   const token = trimmed.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (/^FT[A-Z0-9]{10}$/.test(token)) return token;
-  return null;
+  if (token.length > 17) return null;
+  return splitBoaToken(token)?.reference ?? null;
 }
 
 /** Bank of Abyssinia. True when the text is an FT number or a slip link. */
@@ -40,16 +66,22 @@ export function isBoaReference(input: string): boolean {
 
 /** Bank of Abyssinia. Last 5 account digits, from the slip link or `accountSuffix`. */
 export function resolveBoaSuffix(input: string, accountSuffix?: string): string | null {
-  const trimmed = input.trim();
-  const urlMatch = trimmed.match(/cs\.bankofabyssinia\.com\/slip\/\?trx=([A-Z0-9]+)/i);
-  if (urlMatch?.[1]) {
-    const combined = urlMatch[1].toUpperCase();
-    const ftMatch = combined.match(/^(FT[A-Z0-9]{10})(\d{5})$/);
-    if (ftMatch) return ftMatch[2] ?? null;
+  const fromSlip = slipToken(input);
+  if (fromSlip) {
+    const suffix = splitBoaToken(fromSlip)?.suffix;
+    if (suffix) return suffix;
   }
 
-  const suffix = String(accountSuffix ?? '').replace(/\D/g, '');
-  return suffix.length >= 5 ? suffix.slice(-5) : suffix || null;
+  if (!/bankofabyssinia\.com/i.test(input)) {
+    const token = input.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (token.length <= 17) {
+      const suffix = splitBoaToken(token)?.suffix;
+      if (suffix) return suffix;
+    }
+  }
+
+  const digits = String(accountSuffix ?? '').replace(/\D/g, '');
+  return digits.length >= 5 ? digits.slice(-5) : null;
 }
 
 /** Bank of Abyssinia. Receipt fields from the slip API. */
@@ -64,7 +96,7 @@ export function parseBoaApiResponse(data: BoaApiResponse, reference: string, suf
   if (!amount) return null;
 
   const dateRaw = row['Transaction Date'] || '';
-  const transactionDate = dateRaw ? new Date(dateRaw) : null;
+  const transactionDate = dateRaw ? parseBoaDate(dateRaw) : null;
 
   return {
     reference: (row['Transaction Reference'] || row['Payment Reference'] || reference).toUpperCase(),

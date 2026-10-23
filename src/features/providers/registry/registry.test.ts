@@ -49,10 +49,14 @@ describe('provider registry', () => {
     expect(detectProvider('FT1234567890', { accountSuffix: '12345678' })).toBe('cbe');
     expect(detectProvider('FT1234567890', { suffix: '12345' })).toBe('abyssinia');
     expect(detectProvider('FT1234567890', { accountSuffix: '12-345' })).toBe('abyssinia');
+    expect(detectProvider('https://cs.bankofabyssinia.com/slip/?trx=FT26288W5BJ423667')).toBe(
+      'abyssinia',
+    );
   });
 
   it('detects CBE Birr only when a phone number is present', () => {
     expect(detectProvider('CBB1234567', { phoneNumber: '251911000000' })).toBe('cbebirr');
+    expect(detectProvider('DJE71RMZ7VT', { phoneNumber: '251918101037' })).toBe('cbebirr');
   });
 
   it('normalizes a Telebirr SMS to the transaction code', () => {

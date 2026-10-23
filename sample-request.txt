@@ -59,3 +59,22 @@ POST http://localhost:3009/verify-telebirr
 
   
   
+
+  CBEBirr
+  curl -X POST "http://localhost:3009/verify-cbebirr" \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: mp_92edd4ee3ea7c3177102d8e799e1dce4a568002f075c994a" \
+  -d '{
+    "reference": "DJE71RMZ7VT",
+    "phoneNumber": "251918101037"
+  }'
+
+
+
+  dashen
+  curl -X POST "http://localhost:3009/verify-dashen" \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: mp_92edd4ee3ea7c3177102d8e799e1dce4a568002f075c994a" \
+  -d '{
+    "reference": "052WDTS2624108KC"
+  }'

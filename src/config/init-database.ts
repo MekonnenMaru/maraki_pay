@@ -37,7 +37,7 @@ export async function ensureDatabaseExists(): Promise<void> {
   }
 }
 
-/** Database. Applies the Prisma schema and regenerates the client. */
+/** Database. Applies the Prisma schema. Does not regenerate the client. */
 export function syncDatabaseSchema(): void {
   const runPush =
     env.NODE_ENV !== 'production' || process.env.RUN_DB_PUSH === 'true' || process.env.RUN_DB_PUSH === '1';
@@ -51,7 +51,7 @@ export function syncDatabaseSchema(): void {
 
   try {
     syncPrismaDatabase();
-    logger.info('Database schema synced and Prisma client generated');
+    logger.info('Database schema synced');
   } catch (error) {
     logger.error({ error }, 'Database sync failed');
     if (env.NODE_ENV === 'production') {

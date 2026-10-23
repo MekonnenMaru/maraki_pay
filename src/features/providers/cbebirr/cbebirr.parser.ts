@@ -18,15 +18,31 @@ export type CbeBirrReceipt = {
   paymentChannel: string;
 };
 
-/** CBE Birr. 10-character receipt number, or the id inside a receipt link. */
+function isCbeBirrToken(token: string): boolean {
+  return /^[A-Z0-9]{10,12}$/.test(token) && /[A-Z]/.test(token);
+}
+
+/** CBE Birr. Receipt number (10–12 characters), or the id inside a receipt link or SMS. */
 export function extractCbeBirrReference(input: string): string | null {
   const trimmed = input.trim();
-  const urlMatch = trimmed.match(/[?&]TID=([A-Z0-9]+)/i);
-  if (urlMatch?.[1]) return urlMatch[1].toUpperCase();
+  if (!trimmed) return null;
+
+  const urlMatch = trimmed.match(/[?&]TID=([A-Z0-9]{10,12})\b/i);
+  if (urlMatch?.[1] && isCbeBirrToken(urlMatch[1].toUpperCase())) return urlMatch[1].toUpperCase();
+
+  const txnMatch = trimmed.match(/\bTxn\s*ID\s*:?\s*([A-Z0-9]{10,12})\b/i);
+  if (txnMatch?.[1] && isCbeBirrToken(txnMatch[1].toUpperCase())) return txnMatch[1].toUpperCase();
 
   const token = trimmed.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (/^[A-Z0-9]{10}$/.test(token)) return token;
+  if (isCbeBirrToken(token)) return token;
   return null;
+}
+
+/** CBE Birr. Phone from a receipt link (`PH=`), already in 251 format when the link is. */
+export function extractCbeBirrPhone(input: string): string | null {
+  const match = input.match(/[?&]PH=([0-9+]+)/i);
+  if (!match?.[1]) return null;
+  return normalizeCbeBirrPhone(match[1]);
 }
 
 /** CBE Birr. True when the text is a receipt number or link. */
@@ -65,7 +81,7 @@ export function parseCbeBirrPdfText(pdfText: string, receiptNumber: string): Cbe
   const refMatch = pdfText.match(/Reference[\s:]*([\s\S]*?)(?=\s*(?:Transaction Details|Receipt Number|የኢትዮጵያ|Commercial Bank))/i);
   let reference = refMatch ? refMatch[1].replace(/\n/g, ' ').trim().replace(/^[\s:]+|[\s:]+$/g, '') : receiptNumber;
 
-  const receiptDataMatch = pdfText.match(/([A-Z0-9]{10})(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})([\d.]+)/);
+  const receiptDataMatch = pdfText.match(/([A-Z0-9]{10,12})\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})\s*([\d.]+)/);
   const parsedReceiptNumber = receiptDataMatch ? receiptDataMatch[1] : receiptNumber;
   const dateRaw = receiptDataMatch ? receiptDataMatch[2] : '';
   const amountRaw = receiptDataMatch ? receiptDataMatch[3] : '';
@@ -80,7 +96,9 @@ export function parseCbeBirrPdfText(pdfText: string, receiptNumber: string): Cbe
   const amount = parseBirrAmount(amountRaw) ?? parseBirrAmount(totalPaidRaw);
   if (!customerName && !parsedReceiptNumber && !amount) return null;
 
-  const transactionDate = dateRaw ? new Date(dateRaw) : null;
+  const transactionDate = dateRaw
+    ? new Date(`${dateRaw.trim().replace(' ', 'T')}:00+03:00`)
+    : null;
 
   return {
     reference: reference || parsedReceiptNumber,
