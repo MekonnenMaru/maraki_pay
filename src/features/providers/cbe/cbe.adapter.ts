@@ -32,6 +32,7 @@ function toResult(receipt: NonNullable<ReturnType<typeof parseCbeJsonReceipt>>, 
       receiverAccount: receipt.receiverAccount,
       reason: receipt.reason,
       receiptUrl: receipt.receiptUrl,
+      creditedPartyName: receipt.receiverName,
     },
   };
 }
@@ -110,6 +111,16 @@ export const cbeProvider: PaymentProviderAdapter = {
   aliases: ['cbe'],
   matches(reference: string) {
     return isCbeReference(reference);
+  },
+  extractReference(reference: string) {
+    return extractNewCbeToken(reference);
+  },
+  normalizeReference(reference: string) {
+    return (
+      extractNewCbeToken(reference) ??
+      extractCbeReference(reference) ??
+      reference.trim().toUpperCase()
+    );
   },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const ref = input.reference.trim();

@@ -1,14 +1,19 @@
-const NEW_CBE_URL_REGEX = /^https?:\/\/mbreciept\.cbe\.com\.et\/([A-Za-z0-9-]+)\/?$/i;
+const NEW_CBE_URL_REGEX = /https?:\/\/mbreciept\.cbe\.com\.et\/([A-Za-z0-9-]+)/i;
 const NEW_CBE_TOKEN_REGEX = /^[A-Za-z0-9-]{15,40}$/;
 const LEGACY_CBE_REFERENCE_REGEX = /^FT[A-Z0-9]{10}$/i;
 const LEGACY_CBE_COMBINED_ID_REGEX = /^(FT[A-Z0-9]{10})(\d{8})$/i;
 
-/** CBE. Token from the newer CBE receipt link. */
+function isNewCbeToken(token: string): boolean {
+  return NEW_CBE_TOKEN_REGEX.test(token);
+}
+
+/** CBE. Token from the newer CBE receipt link, including when it sits inside an SMS. Case is kept. */
 export function extractNewCbeToken(input: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(NEW_CBE_URL_REGEX);
-  if (urlMatch) return urlMatch[1] ?? null;
-  if (!trimmed.toUpperCase().startsWith('FT') && NEW_CBE_TOKEN_REGEX.test(trimmed)) {
+  if (urlMatch?.[1] && isNewCbeToken(urlMatch[1])) return urlMatch[1];
+
+  if (!trimmed.toUpperCase().startsWith('FT') && isNewCbeToken(trimmed)) {
     return trimmed;
   }
   return null;
@@ -47,16 +52,12 @@ export function extractCbeReference(input: string): string | null {
   const legacy = extractLegacyCbeUrlData(trimmed);
   if (legacy) return legacy.reference;
 
-  const urlMatch = trimmed.match(/mbreciept\.cbe\.com\.et\/([A-Za-z0-9_-]+)/i);
-  if (urlMatch?.[1]) {
-    const slug = urlMatch[1].toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    if (slug.startsWith('FT') && slug.length >= 12) return slug.slice(0, 12);
-    return slug;
-  }
+  const newToken = extractNewCbeToken(trimmed);
+  if (newToken) return newToken;
 
   const token = trimmed.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (LEGACY_CBE_REFERENCE_REGEX.test(token)) return token;
-  return extractNewCbeToken(trimmed);
+  return null;
 }
 
 /** CBE. True when the text is an FT number or a CBE receipt link. */
