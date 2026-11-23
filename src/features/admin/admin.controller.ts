@@ -8,6 +8,7 @@ import {
   listUsers,
   getUserDetail,
   adminUpdateUser,
+  adminSetUserPassword,
   updateUserPlan,
   toggleUserActive,
   adminLockKey,
@@ -192,6 +193,17 @@ export function updateUserAction(req: Request, res: Response) {
       name: req.body.name,
       email: req.body.email,
       isActive: req.body.isActive === 'true' || req.body.isActive === 'on' ? true : req.body.isActive === 'false' ? false : undefined,
+    }, actor(req)),
+  );
+}
+
+/** Admin. Sets a new password for an account. */
+export function resetUserPasswordAction(req: Request, res: Response) {
+  const id = String(req.params.id);
+  return adminAction(req, res, `/admin/users/${id}/edit`, () =>
+    adminSetUserPassword(id, {
+      password: req.body.password,
+      confirmPassword: req.body.confirmPassword,
     }, actor(req)),
   );
 }

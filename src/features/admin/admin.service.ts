@@ -312,7 +312,9 @@ export async function adminUpdateUser(
 ) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new AppError('User not found', 404);
-  if (user.role === UserRole.ADMIN) throw new ForbiddenError('Cannot edit admin accounts');
+  if (input.isActive === false && actor?.actorUserId === userId) {
+    throw new ForbiddenError('You cannot suspend your own account');
+  }
 
   const updated = await prisma.user.update({
     where: { id: userId },
@@ -334,6 +336,36 @@ export async function adminUpdateUser(
   });
 
   return updated;
+}
+
+/** Admin. Sets a new password for any account, admins included. */
+export async function adminSetUserPassword(
+  userId: string,
+  input: { password?: string; confirmPassword?: string },
+  actor?: ActorMeta,
+) {
+  const password = typeof input.password === 'string' ? input.password : '';
+  if (password.length < 8) throw new AppError('Password must be at least 8 characters', 400);
+  if (password.length > 128) throw new AppError('Password must be at most 128 characters', 400);
+  if (password !== input.confirmPassword) throw new AppError('Passwords do not match', 400);
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AppError('User not found', 404);
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash: await bcrypt.hash(password, 12) },
+  });
+
+  await writeAuditLog({
+    actorUserId: actor?.actorUserId,
+    action: 'USER_UPDATED',
+    targetType: 'User',
+    targetId: userId,
+    description: `Reset password for ${user.email}`,
+    ipAddress: actor?.ipAddress,
+    userAgent: actor?.userAgent,
+  });
 }
 
 /** Admin. Every API key. */
@@ -360,10 +392,10 @@ export async function updateUserPlan(userId: string, planCode: string, actor?: A
   const defaultPlan = await getDefaultPlan();
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new AppError('User not found', 404);
-  if (user.role === UserRole.ADMIN) throw new ForbiddenError('Cannot change admin plan');
+  const isAdminTarget = user.role === UserRole.ADMIN;
 
   const planValidUntil =
-    planConfig.code === defaultPlan.code ? null : addDays(new Date(), 30);
+    isAdminTarget || planConfig.code === defaultPlan.code ? null : addDays(new Date(), 30);
 
   const updated = await prisma.user.update({
     where: { id: userId },

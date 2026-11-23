@@ -378,6 +378,13 @@ export async function purchaseCreditsAction(req: Request, res: Response) {
     const methodId = String(req.body.methodId || '');
     const meta = { actorUserId: req.user!.id, ...getRequestMeta(req) };
 
+    if (req.user!.role === 'ADMIN') {
+      const result = await purchaseVerificationPack(req.user!.id, packId, meta);
+      return res.redirect(
+        `/subscription?tab=credits&message=${encodeURIComponent(`Added ${result.amount} verifications`)}`,
+      );
+    }
+
     if (!methodId) {
       const pack = await requireActiveCreditPack(packId);
       if (pack.priceEtb <= 0) {
@@ -489,6 +496,13 @@ export async function changePlanAction(req: Request, res: Response) {
     const planTermId = String(req.body.planTermId || '').trim() || undefined;
     const methodId = String(req.body.methodId || '');
     const meta = getRequestMeta(req);
+
+    if (req.user!.role === 'ADMIN') {
+      const result = await changeOwnPlan(req.user!.id, planCode, meta);
+      return res.redirect(
+        `/subscription?tab=subscription&message=${encodeURIComponent(`Plan changed to ${result.planLabel}.`)}`,
+      );
+    }
 
     if (!methodId) {
       const plan = await requireActivePlan(planCode);

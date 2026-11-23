@@ -79,9 +79,11 @@ export async function getSubscriptionSnapshot(userId: string): Promise<Subscript
 export async function syncSubscriptionStatus(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, plan: true, planValidUntil: true, monthlyLimit: true },
+    select: { id: true, plan: true, planValidUntil: true, monthlyLimit: true, role: true },
   });
   if (!user) return;
+  // Admin plans are granted directly and never expire.
+  if (user.role === 'ADMIN') return;
 
   if (await isFreePlanCode(user.plan)) return;
   if (isSubscriptionActive(user.planValidUntil)) return;
@@ -95,9 +97,10 @@ export async function ensureActiveSubscription(userId: string) {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { plan: true, planValidUntil: true, isActive: true },
+    select: { plan: true, planValidUntil: true, isActive: true, role: true },
   });
   if (!user || !user.isActive) throw new ForbiddenError('Account is suspended');
+  if (user.role === 'ADMIN') return;
 
   if (await isFreePlanCode(user.plan)) return;
 

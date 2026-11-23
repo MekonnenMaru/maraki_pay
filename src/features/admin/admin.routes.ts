@@ -5,6 +5,7 @@ import {
   userDetailPage,
   userEditPage,
   updateUserAction,
+  resetUserPasswordAction,
   toggleUserAction,
   updatePlanAction,
   addCreditsAction,
@@ -65,6 +66,7 @@ router.get('/users', usersPage);
 router.get('/users/:id', userDetailPage);
 router.get('/users/:id/edit', userEditPage);
 router.post('/users/:id', updateUserAction);
+router.post('/users/:id/password', resetUserPasswordAction);
 router.post('/users/:id/toggle', toggleUserAction);
 router.post('/users/:id/plan', updatePlanAction);
 router.post('/users/:id/credits/add', addCreditsAction);

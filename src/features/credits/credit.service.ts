@@ -27,10 +27,6 @@ export async function applyCreditChange(input: CreditChangeInput) {
   const result = await prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({ where: { id: input.userId } });
     if (!user) throw new AppError('User not found', 404);
-    if (user.role === UserRole.ADMIN && input.type !== CreditTransactionType.VERIFICATION) {
-      throw new ForbiddenError('Cannot adjust admin credits');
-    }
-
     const balanceBefore = user.credits;
     const balanceAfter = balanceBefore + input.amount;
     if (balanceAfter < 0) {
@@ -234,7 +230,6 @@ export async function purchaseVerificationPack(
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) throw new ForbiddenError('Account is suspended');
-  if (user.role === UserRole.ADMIN) throw new ForbiddenError('Admin accounts do not purchase packs');
 
   // Demo checkout — no payment gateway. Credits are applied immediately via the ledger.
   return applyCreditChange({
@@ -259,8 +254,31 @@ export async function changeOwnPlan(
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) throw new ForbiddenError('Account is suspended');
-  if (user.role === UserRole.ADMIN) throw new ForbiddenError('Admin accounts do not change subscriber plans');
   if (user.plan === planConfig.code) throw new AppError('You are already on this plan', 400);
+
+  if (user.role === UserRole.ADMIN) {
+    // Admins switch plans directly: no checkout, no expiry.
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        plan: planConfig.code,
+        monthlyLimit: planConfig.monthlyLimit,
+        planValidUntil: null,
+        activePlanTermId: null,
+      },
+    });
+    await writeAuditLog({
+      actorUserId: userId,
+      action: 'USER_UPDATED',
+      targetType: 'User',
+      targetId: userId,
+      description: `Admin switched own plan to ${planConfig.label}`,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      metadata: { plan: planConfig.code, monthlyLimit: planConfig.monthlyLimit },
+    });
+    return { plan: planConfig.code, planLabel: planConfig.label, monthlyLimit: planConfig.monthlyLimit };
+  }
 
   if (planConfig.code === defaultPlan.code) {
     return switchToFreePlan(userId, meta);

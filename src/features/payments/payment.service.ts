@@ -18,7 +18,7 @@ import {
   requireActivePlanTerm,
   listPlans,
 } from '../catalog/catalog.service';
-import { purchaseVerificationPack } from '../credits/credit.service';
+import { changeOwnPlan, purchaseVerificationPack } from '../credits/credit.service';
 import { activatePlanSubscription, switchToFreePlan } from '../subscription/subscription.service';
 import {
   assertBillingReferenceAvailable,
@@ -244,7 +244,11 @@ export async function createPlanPaymentOrder(
   const plan = await requireActivePlan(planCode);
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) throw new ForbiddenError('Account is suspended');
-  if (user.role === UserRole.ADMIN) throw new ForbiddenError('Admin accounts do not buy plans');
+  if (user.role === UserRole.ADMIN) {
+    // Admins get plans directly, without a payment order.
+    const result = await changeOwnPlan(userId, plan.code, meta);
+    return { immediate: true as const, result };
+  }
 
   const defaultPlan = await getDefaultPlan();
   if (plan.code === defaultPlan.code) {
@@ -299,7 +303,11 @@ export async function createPackPaymentOrder(
   const pack = await requireActiveCreditPack(packId);
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) throw new ForbiddenError('Account is suspended');
-  if (user.role === UserRole.ADMIN) throw new ForbiddenError('Admin accounts do not purchase packs');
+  if (user.role === UserRole.ADMIN) {
+    // Admins get packs directly, without a payment order.
+    const result = await purchaseVerificationPack(userId, pack.id, meta);
+    return { immediate: true as const, result };
+  }
 
   if (pack.priceEtb <= 0) {
     const result = await purchaseVerificationPack(userId, pack.id, meta);
