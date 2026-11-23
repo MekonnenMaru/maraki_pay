@@ -1,59 +1,15 @@
 <%- include('../../partials/app-shell-start') %>
 
-<div class="split-grid">
-  <div class="panel">
-    <div class="panel-head"><h2>Platform</h2></div>
-    <div class="panel-body">
-      <dl class="meta-list">
-        <div><dt>Environment</dt><dd><%= envInfo.nodeEnv %></dd></div>
-        <div><dt>Port</dt><dd><%= envInfo.port %></dd></div>
-        <div><dt>New user credits</dt><dd><%= formatNumber(envInfo.signupCredits) %> (from default plan)</dd></div>
-        <div><dt>JWT expiry</dt><dd><%= envInfo.jwtExpiresIn %></dd></div>
-        <div><dt>Rate limit</dt><dd><%= envInfo.rateLimitMax %> req / window</dd></div>
-      </dl>
-      <p class="muted" style="margin-top:1rem">Secrets (JWT, database password, provider credentials) are never shown here.</p>
-    </div>
-  </div>
-  <div class="panel">
-    <div class="panel-head"><h2>Your admin account</h2></div>
-    <div class="panel-body">
-      <dl class="meta-list">
-        <div><dt>Name</dt><dd><%= profile.name %></dd></div>
-        <div><dt>Email</dt><dd><%= profile.email %></dd></div>
-        <div><dt>Role</dt><dd>ADMIN</dd></div>
-      </dl>
-    </div>
-  </div>
-</div>
-
 <%
   const activeTab = typeof tab === 'string' && tab ? tab : 'plans';
 %>
-
-<div class="panel" style="margin-bottom:1.25rem">
-  <div class="panel-head"><h2>Public sign-up</h2></div>
-  <div class="panel-body">
-    <form method="POST" action="/admin/settings/registration">
-      <div class="form-group">
-        <label class="check-row">
-          <input type="checkbox" name="registrationEnabled" value="true" <%= platform.registrationEnabled ? 'checked' : '' %>>
-          Allow new account registration
-        </label>
-        <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">When off, the register page and API sign-up are blocked. Existing users can still sign in.</p>
-      </div>
-      <div class="form-group">
-        <label for="registrationDisabledMessage">Message when registration is closed</label>
-        <textarea class="input" id="registrationDisabledMessage" name="registrationDisabledMessage" rows="3" required><%= platform.registrationDisabledMessage %></textarea>
-      </div>
-      <button type="submit" class="btn btn-sm">Save sign-up settings</button>
-    </form>
-  </div>
-</div>
 
 <div class="tabs">
   <button type="button" class="tab-btn <%= activeTab === 'plans' ? 'active' : '' %>" data-tab="plans">Subscription plans</button>
   <button type="button" class="tab-btn <%= activeTab === 'terms' ? 'active' : '' %>" data-tab="terms">Billing terms</button>
   <button type="button" class="tab-btn <%= activeTab === 'packs' ? 'active' : '' %>" data-tab="packs">Credit packs</button>
+  <button type="button" class="tab-btn <%= activeTab === 'signup' ? 'active' : '' %>" data-tab="signup">Sign-up</button>
+  <button type="button" class="tab-btn <%= activeTab === 'system' ? 'active' : '' %>" data-tab="system">System</button>
 </div>
 
 <div class="tab-panel <%= activeTab === 'plans' ? 'active' : '' %>" data-tab-panel="plans">
@@ -67,7 +23,7 @@
       <div class="empty"><p>No plans yet. Add one to get started.</p></div>
     <% } else { %>
       <div class="table-scroll">
-        <table class="data-table">
+        <table class="data-table" data-paginate="10">
           <thead>
             <tr>
               <th>Code</th>
@@ -155,7 +111,7 @@
       <div class="empty"><p>No billing terms yet. Defaults are created on server start for Pro/Business.</p></div>
     <% } else { %>
       <div class="table-scroll">
-        <table class="data-table">
+        <table class="data-table" data-paginate="10">
           <thead>
             <tr><th>Plan</th><th>Code</th><th>Label</th><th>Price</th><th>Days</th><th>Status</th><th></th></tr>
           </thead>
@@ -214,7 +170,7 @@
       <div class="empty"><p>No credit packs yet.</p></div>
     <% } else { %>
       <div class="table-scroll">
-        <table class="data-table">
+        <table class="data-table" data-paginate="10">
           <thead>
             <tr>
               <th>Label</th>
@@ -262,6 +218,56 @@
         </table>
       </div>
     <% } %>
+  </div>
+</div>
+</div>
+
+<div class="tab-panel <%= activeTab === 'signup' ? 'active' : '' %>" data-tab-panel="signup">
+<div class="panel">
+  <div class="panel-head"><h2>Public sign-up</h2></div>
+  <div class="panel-body">
+    <form method="POST" action="/admin/settings/registration">
+      <div class="form-group">
+        <label class="check-row">
+          <input type="checkbox" name="registrationEnabled" value="true" <%= platform.registrationEnabled ? 'checked' : '' %>>
+          Allow new account registration
+        </label>
+        <p class="muted" style="margin-top:0.35rem;font-size:0.78rem">When off, the register page and API sign-up are blocked. Existing users can still sign in.</p>
+      </div>
+      <div class="form-group">
+        <label for="registrationDisabledMessage">Message when registration is closed</label>
+        <textarea class="input" id="registrationDisabledMessage" name="registrationDisabledMessage" rows="3" required><%= platform.registrationDisabledMessage %></textarea>
+      </div>
+      <button type="submit" class="btn btn-sm">Save sign-up settings</button>
+    </form>
+  </div>
+</div>
+</div>
+
+<div class="tab-panel <%= activeTab === 'system' ? 'active' : '' %>" data-tab-panel="system">
+<div class="split-grid">
+  <div class="panel">
+    <div class="panel-head"><h2>Platform</h2></div>
+    <div class="panel-body">
+      <dl class="meta-list">
+        <div><dt>Environment</dt><dd><%= envInfo.nodeEnv %></dd></div>
+        <div><dt>Port</dt><dd><%= envInfo.port %></dd></div>
+        <div><dt>New user credits</dt><dd><%= formatNumber(envInfo.signupCredits) %> (from default plan)</dd></div>
+        <div><dt>JWT expiry</dt><dd><%= envInfo.jwtExpiresIn %></dd></div>
+        <div><dt>Rate limit</dt><dd><%= envInfo.rateLimitMax %> req / window</dd></div>
+      </dl>
+      <p class="muted" style="margin-top:1rem">Secrets (JWT, database password, provider credentials) are never shown here.</p>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Your admin account</h2></div>
+    <div class="panel-body">
+      <dl class="meta-list">
+        <div><dt>Name</dt><dd><%= profile.name %></dd></div>
+        <div><dt>Email</dt><dd><%= profile.email %></dd></div>
+        <div><dt>Role</dt><dd>ADMIN</dd></div>
+      </dl>
+    </div>
   </div>
 </div>
 </div>

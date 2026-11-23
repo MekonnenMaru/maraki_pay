@@ -1,27 +1,30 @@
 <%- include('../../partials/app-shell-start') %>
 
-<div class="toolbar">
+<div class="toolbar page-only">
   <a class="btn btn-sm btn-outline" href="/admin/users/<%= account.id %>">← Back to user</a>
 </div>
 
 <div class="panel">
-  <div class="panel-head"><h2>Edit account</h2></div>
+  <div class="panel-head"><h2>Account details</h2></div>
   <div class="panel-body">
-    <form method="POST" action="/admin/users/<%= account.id %>" class="form-stack">
-      <div class="form-group">
-        <label>Name</label>
-        <input class="input" type="text" name="name" value="<%= account.name %>" required>
+    <form method="POST" action="/admin/users/<%= account.id %>">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="editName">Name</label>
+          <input class="input" id="editName" type="text" name="name" value="<%= account.name %>" required minlength="2">
+        </div>
+        <div class="form-group">
+          <label for="editEmail">Email</label>
+          <input class="input" id="editEmail" type="email" name="email" value="<%= account.email %>" required>
+        </div>
       </div>
       <div class="form-group">
-        <label>Email</label>
-        <input class="input" type="email" name="email" value="<%= account.email %>" required>
-      </div>
-      <div class="form-group">
-        <label>Status</label>
-        <select class="input" name="isActive">
+        <label for="editStatus">Status</label>
+        <select class="input" id="editStatus" name="isActive">
           <option value="true" <%= account.isActive ? 'selected' : '' %>>Active</option>
           <option value="false" <%= !account.isActive ? 'selected' : '' %>>Suspended</option>
         </select>
+        <p class="form-hint">Suspended accounts can sign in but cannot run verifications or use API keys.</p>
       </div>
       <button class="btn" type="submit">Save changes</button>
     </form>
@@ -29,19 +32,23 @@
 </div>
 
 <div class="panel">
-  <div class="panel-head"><h2>Change password</h2></div>
+  <div class="panel-head"><h2>Set a new password</h2></div>
   <div class="panel-body">
-    <form method="POST" action="/admin/users/<%= account.id %>/password" class="form-stack" data-confirm="Set a new password for <%= account.email %>?">
-      <div class="form-group">
-        <label>New password</label>
-        <input class="input" type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+    <form method="POST" action="/admin/users/<%= account.id %>/password" data-confirm="Set a new password for <%= account.email %>? Their current password stops working.">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="newPassword">New password</label>
+          <input class="input" id="newPassword" type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+        </div>
+        <div class="form-group">
+          <label for="confirmNewPassword">Confirm password</label>
+          <input class="input" id="confirmNewPassword" type="password" name="confirmPassword" minlength="8" maxlength="128" autocomplete="new-password" required>
+        </div>
       </div>
-      <div class="form-group">
-        <label>Confirm new password</label>
-        <input class="input" type="password" name="confirmPassword" minlength="8" maxlength="128" autocomplete="new-password" required>
-      </div>
-      <button class="btn" type="submit">Update password</button>
+      <p class="form-hint" style="margin:-.25rem 0 1rem">At least 8 characters. Share it with the user through a secure channel.</p>
+      <button class="btn btn-outline" type="submit">Update password</button>
     </form>
   </div>
 </div>
+
 <%- include('../../partials/app-shell-end') %>

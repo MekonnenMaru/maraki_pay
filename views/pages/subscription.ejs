@@ -4,13 +4,6 @@
   const activeTab = typeof tab === 'string' && tab ? tab : 'subscription';
 %>
 
-<% if (quota.needsTopUp) { %>
-  <div class="alert alert-warn">
-    You’ve used this month’s quota or ran out of credits.
-    <a href="/subscription?tab=credits">Buy more verifications</a> without changing your plan.
-  </div>
-<% } %>
-
 <div class="tabs page-tabs">
   <button type="button" class="tab-btn <%= activeTab === 'subscription' ? 'active' : '' %>" data-tab="subscription">Subscription</button>
   <button type="button" class="tab-btn <%= activeTab === 'credits' ? 'active' : '' %>" data-tab="credits">Credits</button>
@@ -18,56 +11,49 @@
 </div>
 
 <div class="tab-panel <%= activeTab === 'subscription' ? 'active' : '' %>" data-tab-panel="subscription">
-  <div class="split-grid">
-    <div class="panel">
-      <div class="panel-head"><h2>Current plan</h2></div>
-      <div class="panel-body">
-        <dl class="meta-list">
-          <div><dt>Plan</dt><dd><%= planLabel %></dd></div>
-          <div><dt>Status</dt><dd>
-            <% if (profile.plan === defaultPlanCode) { %>
-              <span class="badge badge-ok">Free tier</span>
-            <% } else if (subscription.expired) { %>
-              <span class="badge badge-off">Expired</span>
-            <% } else if (subscription.active) { %>
-              <span class="badge badge-ok">Active</span>
-            <% } else { %>
-              <span class="badge badge-warn">Inactive</span>
-            <% } %>
-          </dd></div>
-          <% if (profile.plan !== defaultPlanCode && profile.planValidUntil) { %>
-            <div><dt>Valid until</dt><dd><%= formatDate(profile.planValidUntil) %><% if (subscription.daysRemaining != null) { %> · <%= subscription.daysRemaining %> day<%= subscription.daysRemaining === 1 ? '' : 's' %> left<% } %></dd></div>
-          <% } %>
-          <div><dt>Plan limit</dt><dd><%= formatNumber(quota.planLimit) %> / mo</dd></div>
-          <div><dt>Bought this month</dt><dd><%= formatNumber(quota.topUpThisMonth) %></dd></div>
-          <div><dt>Effective quota</dt><dd><%= formatNumber(quota.effectiveLimit) %></dd></div>
-          <div><dt>Used this month</dt><dd><%= formatNumber(quota.usedThisMonth) %></dd></div>
-          <div><dt>Remaining</dt><dd><%= formatNumber(quota.remaining) %></dd></div>
-          <div><dt>Credits balance</dt><dd><%= formatNumber(profile.credits) %></dd></div>
-        </dl>
-        <div class="progress-track" style="margin-top:1rem">
-          <div class="progress-fill" style="width:<%= quota.effectiveLimit ? Math.min(100, Math.round(quota.usedThisMonth / quota.effectiveLimit * 100)) : 0 %>%"></div>
-        </div>
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem">
-          <a href="/subscription?tab=credits" class="btn btn-sm">Buy verifications</a>
-          <a href="/subscription?tab=credits" class="btn btn-sm btn-outline">View credit ledger</a>
-        </div>
+  <%
+    const available = Math.max(0, Math.min(profile.credits, quota.remaining));
+    const limitedByCredits = profile.credits < quota.remaining;
+    const usedPct = quota.effectiveLimit ? Math.min(100, Math.round(quota.usedThisMonth / quota.effectiveLimit * 100)) : 0;
+    const meterTone = usedPct >= 100 ? 'bad' : usedPct >= 80 ? 'warn' : 'ok';
+    const isFree = profile.plan === defaultPlanCode;
+  %>
+  <section class="usage-hero<%= available === 0 ? ' is-empty' : '' %>">
+    <div class="usage-hero-main">
+      <p class="usage-hero-lbl"><%= planLabel %> plan
+        <% if (isFree) { %><span class="badge badge-muted">Free tier</span>
+        <% } else if (subscription.expired) { %><span class="badge badge-off">Expired</span>
+        <% } else if (subscription.active) { %><span class="badge badge-ok">Active</span>
+        <% } else { %><span class="badge badge-warn">Inactive</span><% } %>
+      </p>
+      <p class="usage-hero-num"><%= formatNumber(available) %></p>
+      <p class="usage-hero-sub">
+        verifications available.
+        <% if (available === 0 && limitedByCredits) { %>You're out of credits. Buy a pack to continue.
+        <% } else if (available === 0) { %>This month's quota is used up. Buy a pack or upgrade.
+        <% } else if (limitedByCredits) { %>Limited by your credit balance.<% } %>
+        <% if (!isFree && profile.planValidUntil) { %>
+          <br>Renews by <strong><%= new Date(profile.planValidUntil).toLocaleDateString() %></strong><% if (subscription.daysRemaining != null) { %> · <%= subscription.daysRemaining %> day<%= subscription.daysRemaining === 1 ? '' : 's' %> left<% } %>
+        <% } %>
+      </p>
+      <div class="usage-hero-actions">
+        <button type="button" class="btn" data-tab="credits">Buy verifications</button>
+        <a class="btn btn-outline" href="#change-plan">Change plan</a>
       </div>
     </div>
-    <div class="panel">
-      <div class="panel-head"><h2>Need more this month?</h2></div>
-      <div class="panel-body">
-        <p style="color:var(--text-2);margin-bottom:0.75rem">
-          If you finish your plan limit early, buy a verification pack on the Credits tab.
-          Packs add credits and raise this month’s effective quota only.
-        </p>
-        <p class="muted">Plan upgrades raise your ongoing monthly limit. Top-ups are for the current month.</p>
-        <a href="/subscription?tab=credits" class="btn btn-sm" style="margin-top:1rem">Go to Credits</a>
-      </div>
+    <div class="usage-hero-meter">
+      <div class="meter-row"><span>Used this month</span><strong><%= formatNumber(quota.usedThisMonth) %> / <%= formatNumber(quota.effectiveLimit) %></strong></div>
+      <div class="meter meter-<%= meterTone %>"><span style="width:<%= usedPct %>%"></span></div>
+      <dl class="meter-facts">
+        <div><dt>Plan quota</dt><dd><%= formatNumber(quota.planLimit) %></dd></div>
+        <div><dt>Top-ups</dt><dd><%= quota.topUpThisMonth > 0 ? '+' + formatNumber(quota.topUpThisMonth) : '0' %></dd></div>
+        <div><dt>Credit balance</dt><dd><%= formatNumber(profile.credits) %></dd></div>
+      </dl>
+      <p class="form-hint" style="margin-top:.75rem">A plan sets your monthly quota. Packs add credits for this month only.</p>
     </div>
-  </div>
+  </section>
 
-  <div class="panel">
+  <div class="panel" id="change-plan">
     <div class="panel-head">
       <h2>Change plan</h2>
       <span class="muted">Paid plans are real subscriptions (monthly or yearly). Renew before expiry to keep your limit.</span>
@@ -165,17 +151,17 @@
         <tbody>
           <% creditItems.forEach(function (row) { %>
             <tr>
-              <td><span class="badge badge-<%= badgeClass(row.type) %>"><%= row.type %></span></td>
+              <td><span class="badge badge-<%= badgeClass(row.type) %>"><%= humanize(row.type) %></span></td>
               <td><strong><%= row.amount > 0 ? '+' : '' %><%= row.amount %></strong></td>
               <td><%= row.balanceBefore %></td>
               <td><%= row.balanceAfter %></td>
               <td><%= row.description || '—' %></td>
               <td>
                 <% if (row.verification) { %>
-                  <a href="/verifications/<%= row.verification.id %>"><%= row.verification.reference %></a>
+                  <a href="/verifications/<%= row.verification.id %>" data-modal><%= row.verification.reference %></a>
                 <% } else { %>—<% } %>
               </td>
-              <td><%= formatDate(row.createdAt) %></td>
+              <td class="cell-time" title="<%= formatDate(row.createdAt) %>"><%= row.createdAt ? timeAgo(row.createdAt) : '—' %></td>
             </tr>
           <% }); %>
         </tbody>
@@ -183,21 +169,7 @@
       <% } %>
     </div>
   </div>
-  <% if (typeof creditPagination !== 'undefined' && creditPagination) { %>
-    <nav class="pagination">
-      <% if (creditPagination.page > 1) { %>
-        <a class="btn btn-sm btn-outline" href="<%= qs(Object.assign({}, filters, { tab: 'credits' }), { page: creditPagination.page - 1 }) %>">Previous</a>
-      <% } else { %>
-        <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Previous</span>
-      <% } %>
-      <span class="pagination-meta">Page <%= creditPagination.page %> of <%= creditPagination.pages %> · <%= formatNumber(creditPagination.total) %> records</span>
-      <% if (creditPagination.page < creditPagination.pages) { %>
-        <a class="btn btn-sm btn-outline" href="<%= qs(Object.assign({}, filters, { tab: 'credits' }), { page: creditPagination.page + 1 }) %>">Next</a>
-      <% } else { %>
-        <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Next</span>
-      <% } %>
-    </nav>
-  <% } %>
+  <%- include('../partials/pagination', { pagination: creditPagination, paginationExtra: { tab: 'credits' } }) %>
 </div>
 
 <div class="tab-panel <%= activeTab === 'payments' ? 'active' : '' %>" data-tab-panel="payments">
@@ -226,8 +198,8 @@
                   <td><%= o.amountEtb.toLocaleString() %> ETB</td>
                   <td><%= o.method ? o.method.label : '—' %></td>
                   <td><span class="badge badge-<%= o.status === 'PAID' ? 'ok' : (o.status === 'SUBMITTED' ? 'warn' : (o.status === 'REJECTED' || o.status === 'CANCELLED' ? 'off' : 'muted')) %>"><%= o.status.replace(/_/g, ' ') %></span></td>
-                  <td><%= formatDate(o.createdAt) %></td>
-                  <td><a href="/payments/<%= o.id %>" class="btn btn-sm btn-outline">Open</a></td>
+                  <td class="cell-time" title="<%= formatDate(o.createdAt) %>"><%= o.createdAt ? timeAgo(o.createdAt) : '—' %></td>
+                  <td><a href="/payments/<%= o.id %>" class="btn btn-sm btn-outline" data-modal>Open</a></td>
                 </tr>
               <% }); %>
             </tbody>
@@ -236,21 +208,7 @@
       <% } %>
     </div>
   </div>
-  <% if (typeof paymentPagination !== 'undefined' && paymentPagination && paymentPagination.pages > 1) { %>
-    <nav class="pagination">
-      <% if (paymentPagination.page > 1) { %>
-        <a class="btn btn-sm btn-outline" href="<%= qs(Object.assign({}, filters, { tab: 'payments' }), { page: paymentPagination.page - 1 }) %>">Previous</a>
-      <% } else { %>
-        <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Previous</span>
-      <% } %>
-      <span class="pagination-meta">Page <%= paymentPagination.page %> of <%= paymentPagination.pages %> · <%= formatNumber(paymentPagination.total) %> records</span>
-      <% if (paymentPagination.page < paymentPagination.pages) { %>
-        <a class="btn btn-sm btn-outline" href="<%= qs(Object.assign({}, filters, { tab: 'payments' }), { page: paymentPagination.page + 1 }) %>">Next</a>
-      <% } else { %>
-        <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Next</span>
-      <% } %>
-    </nav>
-  <% } %>
+  <%- include('../partials/pagination', { pagination: paymentPagination, paginationExtra: { tab: 'payments' } }) %>
 </div>
 
 <%- include('../partials/app-shell-end') %>

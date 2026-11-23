@@ -59,7 +59,7 @@
                     <div class="muted"><%= o.kind.replace('_', ' ') %></div>
                   </td>
                   <td>
-                    <a href="/admin/users/<%= o.user.id %>"><%= o.user.name %></a><br>
+                    <a href="/admin/users/<%= o.user.id %>" data-modal><%= o.user.name %></a><br>
                     <small><%= o.user.email %></small>
                   </td>
                   <td><%= o.amountEtb.toLocaleString() %> ETB</td>
@@ -72,8 +72,8 @@
                       <%= o.status.replace(/_/g, ' ') %>
                     </span>
                   </td>
-                  <td><%= formatDate(o.createdAt) %></td>
-                  <td><a href="/admin/payments/<%= o.id %>" class="btn btn-sm btn-outline">Review</a></td>
+                  <td class="cell-time" title="<%= formatDate(o.createdAt) %>"><%= o.createdAt ? timeAgo(o.createdAt) : '—' %></td>
+                  <td><a href="/admin/payments/<%= o.id %>" class="btn btn-sm btn-outline" data-modal>Review</a></td>
                 </tr>
               <% }); %>
             </tbody>
@@ -96,7 +96,7 @@
         <div class="empty"><p>No payment methods yet. Defaults are seeded on server start.</p></div>
       <% } else { %>
         <div class="table-scroll">
-          <table class="data-table">
+          <table class="data-table" data-paginate="10">
             <thead>
               <tr>
                 <th>Code</th>

@@ -1,61 +1,84 @@
 <%- include('../../partials/app-shell-start') %>
+<%
+  const isAdminAccount = account.role === 'ADMIN';
+  const usedPct = account.monthlyLimit ? Math.min(100, Math.round(stats.monthCount / account.monthlyLimit * 100)) : 0;
+  const decided = stats.verified + stats.failed;
+  const rate = decided ? Math.round(stats.verified / decided * 100) : null;
+%>
 
-<div class="toolbar">
-  <div class="toolbar-group">
-    <a class="btn btn-sm btn-outline" href="/admin/users">← All users</a>
-    <a class="btn btn-sm btn-outline" href="/admin/users/<%= account.id %>/edit">Edit</a>
-  </div>
-  <form method="POST" action="/admin/users/<%= account.id %>/toggle" data-confirm="<%= account.isActive ? 'Suspend this user?' : 'Activate this user?' %>">
-    <button class="btn btn-sm <%= account.isActive ? 'btn-warn' : '' %>" type="submit"><%= account.isActive ? 'Disable account' : 'Enable account' %></button>
-  </form>
+<div class="toolbar page-only">
+  <a class="btn btn-sm btn-outline" href="/admin/users">← All users</a>
 </div>
 
-<div class="kpi-grid">
-  <div class="kpi"><div class="lbl">Credits</div><div class="num"><%= formatNumber(account.credits) %></div></div>
-  <div class="kpi"><div class="lbl">Monthly limit</div><div class="num"><%= formatNumber(account.monthlyLimit) %></div></div>
-  <div class="kpi"><div class="lbl">This month</div><div class="num"><%= formatNumber(stats.monthCount) %></div></div>
-  <div class="kpi"><div class="lbl">Verified / failed</div><div class="num"><%= stats.verified %> / <%= stats.failed %></div></div>
-</div>
-
-<div class="split-grid">
-  <div class="panel">
-    <div class="panel-head"><h2>Account</h2></div>
-    <div class="panel-body">
-      <dl class="meta-list">
-        <div><dt>Name</dt><dd><%= account.name %></dd></div>
-        <div><dt>Email</dt><dd><%= account.email %></dd></div>
-        <div><dt>Plan</dt><dd><%= planLabelFn(account.plan) %></dd></div>
-        <div><dt>Status</dt><dd><span class="badge badge-<%= account.isActive ? 'ok' : 'off' %>"><%= account.isActive ? 'Active' : 'Suspended' %></span></dd></div>
-        <div><dt>Created</dt><dd><%= formatDate(account.createdAt) %></dd></div>
-        <div><dt>API keys</dt><dd><%= account._count.apiKeys %> · <a href="/admin/api-keys?user=<%= encodeURIComponent(account.email) %>">View all</a></dd></div>
-      </dl>
-    </div>
+<section class="entity-head">
+  <span class="entity-avatar"><%= (account.name || account.email).charAt(0).toUpperCase() %></span>
+  <div class="entity-main">
+    <h2>
+      <%= account.name %>
+      <span class="badge badge-<%= account.isActive ? 'ok' : 'off' %>"><%= account.isActive ? 'Active' : 'Suspended' %></span>
+      <% if (isAdminAccount) { %><span class="badge badge-admin">Admin</span><% } %>
+    </h2>
+    <p class="entity-sub"><%= account.email %> · joined <%= timeAgo(account.createdAt) %></p>
   </div>
-  <div class="panel">
-    <div class="panel-head"><h2>Credits & plan</h2></div>
-    <div class="panel-body">
-      <form method="POST" action="/admin/users/<%= account.id %>/plan" class="inline-form">
-        <select name="plan" class="input">
-          <% plans.forEach(function (p) { %>
-            <option value="<%= p.code %>" <%= account.plan === p.code ? 'selected' : '' %>><%= p.label %></option>
-          <% }); %>
-        </select>
+  <div class="entity-actions">
+    <a class="btn btn-sm btn-outline" href="/admin/users/<%= account.id %>/edit" data-modal>Edit details</a>
+    <% if (!isAdminAccount) { %>
+    <form method="POST" action="/admin/users/<%= account.id %>/toggle"
+          data-confirm="<%= account.isActive ? 'Suspend ' + account.name + '? They will not be able to verify until re-enabled.' : 'Re-activate ' + account.name + '?' %>">
+      <input type="hidden" name="back" value="/admin/users/<%= account.id %>">
+      <button class="btn btn-sm <%= account.isActive ? 'btn-ghost-danger' : '' %>" type="submit"><%= account.isActive ? 'Suspend' : 'Enable' %></button>
+    </form>
+    <% } %>
+  </div>
+</section>
+
+<dl class="mini-stats">
+  <div class="mini-stat"><dt>Plan</dt><dd><%= planLabelFn(account.plan) %></dd></div>
+  <div class="mini-stat"><dt>Credits</dt><dd><%= formatNumber(account.credits) %></dd></div>
+  <div class="mini-stat">
+    <dt>This month</dt>
+    <dd><%= formatNumber(stats.monthCount) %> <small>/ <%= formatNumber(account.monthlyLimit) %></small></dd>
+    <div class="progress-track"><div class="progress-fill" style="width:<%= usedPct %>%"></div></div>
+  </div>
+  <div class="mini-stat"><dt>Success rate</dt><dd><%= rate == null ? '—' : rate + '%' %> <small><%= formatNumber(stats.total) %> total</small></dd></div>
+  <div class="mini-stat"><dt>API keys</dt><dd><%= account._count.apiKeys %></dd></div>
+</dl>
+
+<div class="panel">
+  <div class="panel-head"><h2>Plan &amp; credits</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <form method="POST" action="/admin/users/<%= account.id %>/plan">
+        <p class="section-title">Plan</p>
+        <div class="form-group">
+          <select name="plan" class="input" aria-label="Plan">
+            <% plans.forEach(function (p) { %>
+              <option value="<%= p.code %>" <%= account.plan === p.code ? 'selected' : '' %>><%= p.label %> · <%= formatNumber(p.monthlyLimit) %>/mo</option>
+            <% }); %>
+          </select>
+        </div>
         <button class="btn btn-sm" type="submit">Change plan</button>
       </form>
-      <form method="POST" action="/admin/users/<%= account.id %>/credits/add" class="inline-form" style="margin-top:1rem">
-        <input class="input" type="number" name="amount" min="1" placeholder="Amount" required>
-        <select name="type" class="input" style="width:auto">
-          <option value="BONUS">Bonus</option>
-          <option value="PURCHASE">Purchase</option>
-          <option value="REFUND">Refund</option>
-          <option value="ADJUSTMENT">Adjustment</option>
-        </select>
-        <input class="input" type="text" name="description" placeholder="Reason">
+
+      <form method="POST" action="/admin/users/<%= account.id %>/credits/add">
+        <p class="section-title">Add credits</p>
+        <div class="form-group" style="display:flex;gap:.5rem">
+          <input class="input" type="number" name="amount" min="1" placeholder="Amount" required aria-label="Amount to add">
+          <select name="type" class="input" style="width:auto" aria-label="Type">
+            <option value="BONUS">Bonus</option>
+            <option value="PURCHASE">Purchase</option>
+            <option value="REFUND">Refund</option>
+            <option value="ADJUSTMENT">Adjustment</option>
+          </select>
+        </div>
+        <div class="form-group"><input class="input" type="text" name="description" placeholder="Reason (optional)" aria-label="Reason"></div>
         <button class="btn btn-sm" type="submit">Add credits</button>
       </form>
-      <form method="POST" action="/admin/users/<%= account.id %>/credits/remove" class="inline-form" style="margin-top:.5rem" data-confirm="Remove credits from this user?">
-        <input class="input" type="number" name="amount" min="1" placeholder="Amount" required>
-        <input class="input" type="text" name="description" placeholder="Reason">
+
+      <form method="POST" action="/admin/users/<%= account.id %>/credits/remove" data-confirm="Remove credits from <%= account.name %>?">
+        <p class="section-title">Remove credits</p>
+        <div class="form-group"><input class="input" type="number" name="amount" min="1" max="<%= account.credits %>" placeholder="Amount" required aria-label="Amount to remove"></div>
+        <div class="form-group"><input class="input" type="text" name="description" placeholder="Reason (optional)" aria-label="Reason"></div>
         <button class="btn btn-sm btn-warn" type="submit">Remove credits</button>
       </form>
     </div>
@@ -63,84 +86,63 @@
 </div>
 
 <div class="panel">
-  <div class="panel-head"><h2>API keys</h2></div>
+  <div class="panel-head">
+    <h2>Recent verifications</h2>
+    <a class="btn btn-sm btn-ghost" href="/admin/verifications?user=<%= encodeURIComponent(account.email) %>">Full history</a>
+  </div>
   <div class="panel-body flush">
-    <% if (account.apiKeys.length === 0) { %><div class="empty"><p>No API keys.</p></div>
+    <% if (recentVerifications.length === 0) { %><div class="empty"><p>No verifications yet.</p></div>
     <% } else { %>
-    <div class="table-scroll"><table class="data-table">
-      <thead><tr><th>Name</th><th>Prefix</th><th>Status</th><th>Last used</th><th>Expires</th><th>Actions</th></tr></thead>
-      <tbody>
-        <% account.apiKeys.forEach(function (k) { %>
-          <tr>
-            <td><strong><%= k.name %></strong></td>
-            <td><code><%= k.keyPrefix %>••••</code></td>
-            <td><span class="badge badge-<%= badgeClass(k.status) %>"><%= k.status %></span></td>
-            <td><%= formatDate(k.lastUsedAt) %></td>
-            <td><%= formatDate(k.expiresAt) %></td>
-            <td>
-              <div class="table-actions">
-                <button type="button" class="btn btn-sm btn-outline" data-reveal-api-key="<%= k.id %>">Copy secret</button>
-                <% if (k.status !== 'ACTIVE') { %>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline"
-                    data-open-modal="confirmActionModal"
-                    data-action="/admin/api-keys/<%= k.id %>/enable"
-                    data-title="Enable API key"
-                    data-message="Enable “<%= k.name %>”?"
-                    data-submit="Enable"
-                    data-back="/admin/users/<%= account.id %>"
-                  >Enable</button>
-                <% } %>
-                <% if (k.status === 'ACTIVE') { %>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline"
-                    data-open-modal="confirmActionModal"
-                    data-action="/admin/api-keys/<%= k.id %>/lock"
-                    data-title="Lock API key"
-                    data-message="Lock “<%= k.name %>”?"
-                    data-submit="Lock"
-                    data-danger="1"
-                    data-back="/admin/users/<%= account.id %>"
-                  >Lock</button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-ghost-danger"
-                    data-open-modal="confirmActionModal"
-                    data-action="/admin/api-keys/<%= k.id %>/disable"
-                    data-title="Disable API key"
-                    data-message="Disable “<%= k.name %>”?"
-                    data-submit="Disable"
-                    data-danger="1"
-                    data-back="/admin/users/<%= account.id %>"
-                  >Disable</button>
-                <% } %>
-              </div>
-            </td>
-          </tr>
-        <% }); %>
-      </tbody>
-    </table></div>
+    <ul class="feed" data-paginate="5">
+      <% recentVerifications.forEach(function (v) { %>
+        <li>
+          <a href="/admin/verifications/<%= v.id %>" data-modal>
+            <span class="badge badge-<%= badgeClass(v.status) %>"><%= humanize(v.status) %></span>
+            <span class="feed-main"><strong><%= v.reference %></strong><small><%= v.provider.name %></small></span>
+            <span class="feed-side"><%= v.amount != null ? formatNumber(Number(v.amount)) + ' ' + v.currency : '' %><small><%= timeAgo(v.createdAt) %></small></span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
     <% } %>
   </div>
 </div>
 
 <div class="panel">
-  <div class="panel-head"><h2>Recent verifications</h2><a class="btn btn-sm btn-ghost" href="/admin/verifications?user=<%= account.id %>">Full history</a></div>
+  <div class="panel-head">
+    <h2>API keys</h2>
+    <a class="btn btn-sm btn-ghost" href="/admin/api-keys?user=<%= encodeURIComponent(account.email) %>">Manage all</a>
+  </div>
   <div class="panel-body flush">
-    <% if (recentVerifications.length === 0) { %><div class="empty"><p>No verifications.</p></div>
+    <% if (account.apiKeys.length === 0) { %><div class="empty"><p>No API keys.</p></div>
     <% } else { %>
-    <div class="table-scroll"><table class="data-table">
-      <thead><tr><th>Reference</th><th>Provider</th><th>Status</th><th>Amount</th><th>Date</th></tr></thead>
+    <div class="table-scroll"><table class="data-table" data-paginate="5">
+      <thead><tr><th>Name</th><th>Status</th><th>Last used</th><th></th></tr></thead>
       <tbody>
-        <% recentVerifications.forEach(function (v) { %>
+        <% account.apiKeys.forEach(function (k) { %>
           <tr>
-            <td><a href="/admin/verifications/<%= v.id %>"><strong><%= v.reference %></strong></a></td>
-            <td><%= v.provider.name %></td>
-            <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= v.status %></span></td>
-            <td><%= v.amount != null ? v.amount + ' ' + v.currency : '—' %></td>
-            <td><%= formatDate(v.createdAt) %></td>
+            <td><strong><%= k.name %></strong><br><small><code><%= k.keyPrefix %>••••</code></small></td>
+            <td><span class="badge badge-<%= badgeClass(k.status) %>"><%= humanize(k.status) %></span></td>
+            <td><%= k.lastUsedAt ? timeAgo(k.lastUsedAt) : 'Never' %></td>
+            <td>
+              <div class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline" data-reveal-api-key="<%= k.id %>">Copy secret</button>
+                <% if (k.status !== 'ACTIVE') { %>
+                  <button type="button" class="btn btn-sm btn-outline"
+                    data-open-modal="confirmActionModal"
+                    data-action="/admin/api-keys/<%= k.id %>/enable"
+                    data-title="Enable API key" data-message="Enable “<%= k.name %>”?" data-submit="Enable"
+                    data-back="/admin/users/<%= account.id %>">Enable</button>
+                <% } else { %>
+                  <button type="button" class="btn btn-sm btn-ghost-danger"
+                    data-open-modal="confirmActionModal"
+                    data-action="/admin/api-keys/<%= k.id %>/disable"
+                    data-title="Disable API key" data-message="Disable “<%= k.name %>”? Requests using it will be rejected."
+                    data-submit="Disable" data-danger="1"
+                    data-back="/admin/users/<%= account.id %>">Disable</button>
+                <% } %>
+              </div>
+            </td>
           </tr>
         <% }); %>
       </tbody>
@@ -153,36 +155,42 @@
   <div class="panel">
     <div class="panel-head"><h2>Credit history</h2></div>
     <div class="panel-body flush">
-      <div class="table-scroll"><table class="data-table">
-        <thead><tr><th>Type</th><th>Amount</th><th>Balance</th><th>Date</th></tr></thead>
+      <% if (credits.length === 0) { %><div class="empty"><p>No credit activity.</p></div>
+      <% } else { %>
+      <div class="table-scroll"><table class="data-table" data-paginate="5">
+        <thead><tr><th>Type</th><th class="cell-num">Amount</th><th class="cell-num">Balance</th><th>When</th></tr></thead>
         <tbody>
           <% credits.forEach(function (c) { %>
             <tr>
-              <td><%= c.type %></td>
-              <td><%= c.amount > 0 ? '+' : '' %><%= c.amount %></td>
-              <td><%= c.balanceAfter %></td>
-              <td><%= formatDate(c.createdAt) %></td>
+              <td><span class="badge badge-muted"><%= humanize(c.type) %></span></td>
+              <td class="cell-num"><strong class="<%= c.amount > 0 ? 'trend-up' : 'trend-down' %>"><%= c.amount > 0 ? '+' : '' %><%= formatNumber(c.amount) %></strong></td>
+              <td class="cell-num"><%= formatNumber(c.balanceAfter) %></td>
+              <td title="<%= formatDate(c.createdAt) %>"><%= timeAgo(c.createdAt) %></td>
             </tr>
           <% }); %>
         </tbody>
       </table></div>
+      <% } %>
     </div>
   </div>
   <div class="panel">
-    <div class="panel-head"><h2>API usage</h2></div>
+    <div class="panel-head"><h2>API calls</h2></div>
     <div class="panel-body flush">
-      <div class="table-scroll"><table class="data-table">
-        <thead><tr><th>Endpoint</th><th>Status</th><th>Time</th></tr></thead>
+      <% if (usage.length === 0) { %><div class="empty"><p>No API calls yet.</p></div>
+      <% } else { %>
+      <div class="table-scroll"><table class="data-table" data-paginate="5">
+        <thead><tr><th>Endpoint</th><th>Status</th><th>When</th></tr></thead>
         <tbody>
           <% usage.forEach(function (row) { %>
             <tr>
               <td><code><%= row.method %> <%= row.endpoint %></code></td>
-              <td><%= row.statusCode %></td>
-              <td><%= formatDate(row.createdAt) %></td>
+              <td><span class="badge badge-<%= row.statusCode < 400 ? 'ok' : 'off' %>"><%= row.statusCode %></span></td>
+              <td title="<%= formatDate(row.createdAt) %>"><%= timeAgo(row.createdAt) %></td>
             </tr>
           <% }); %>
         </tbody>
       </table></div>
+      <% } %>
     </div>
   </div>
 </div>

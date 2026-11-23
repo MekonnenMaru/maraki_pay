@@ -1,14 +1,31 @@
 <%- include('../partials/app-shell-start') %>
 
-<div class="tip-banner">The full key is shown once at creation. After that only the prefix is stored.</div>
+<div class="page-actions">
+  <p class="muted">Use a key in the <code>x-api-key</code> header. Keys are shown in full only once.</p>
+  <button type="button" class="btn" data-open-modal="createKeyModal">+ New API key</button>
+</div>
 
-<div class="panel" style="margin-bottom:1rem">
-  <div class="panel-head"><h2>Create API key</h2></div>
-  <div class="panel-body">
-    <form method="POST" action="/api-keys" class="inline-form">
-      <input class="input" type="text" name="name" placeholder="Key name" required>
-      <input class="input" type="datetime-local" name="expiresAt" title="Optional expiration">
-      <button class="btn" type="submit">Create key</button>
+<div class="modal-bg" id="createKeyModal" aria-hidden="true">
+  <div class="modal-box modal-box-md" role="dialog" aria-modal="true" aria-labelledby="createKeyTitle">
+    <div class="modal-head">
+      <h3 id="createKeyTitle">New API key</h3>
+      <button type="button" class="modal-close" data-close-modal="createKeyModal" aria-label="Close">&times;</button>
+    </div>
+    <form method="POST" action="/api-keys">
+      <div class="form-group">
+        <label for="newKeyName">Name</label>
+        <input class="input" id="newKeyName" type="text" name="name" placeholder="e.g. Production server" required>
+        <p class="form-hint">Helps you tell keys apart later.</p>
+      </div>
+      <div class="form-group">
+        <label for="newKeyExpires">Expires <span class="muted">(optional)</span></label>
+        <input class="input" id="newKeyExpires" type="datetime-local" name="expiresAt">
+      </div>
+      <p class="form-hint" style="margin:0 0 1rem">The full key is shown once, right after you create it.</p>
+      <div class="modal-actions">
+        <button class="btn" type="submit">Create key</button>
+        <button class="btn btn-outline" type="button" data-close-modal="createKeyModal">Cancel</button>
+      </div>
     </form>
   </div>
 </div>
@@ -31,17 +48,17 @@
       <div class="empty"><p>No API keys yet.</p></div>
     <% } else { %>
       <div class="table-scroll">
-        <table class="data-table" id="keysTable">
+        <table class="data-table" data-paginate="10" id="keysTable">
           <thead><tr><th>Name</th><th>Prefix</th><th>Status</th><th>Created</th><th>Last used</th><th>Expires</th><th>Actions</th></tr></thead>
           <tbody>
             <% keys.forEach(function (k) { %>
               <tr data-name="<%= k.name.toLowerCase() %>" data-status="<%= k.status %>">
                 <td><strong><%= k.name %></strong></td>
                 <td><code><%= k.keyPrefix %>••••</code></td>
-                <td><span class="badge badge-<%= badgeClass(k.status) %>"><%= k.status %></span></td>
-                <td><%= formatDate(k.createdAt) %></td>
-                <td><%= formatDate(k.lastUsedAt) %></td>
-                <td><%= formatDate(k.expiresAt) %></td>
+                <td><span class="badge badge-<%= badgeClass(k.status) %>"><%= humanize(k.status) %></span></td>
+                <td class="cell-time" title="<%= formatDate(k.createdAt) %>"><%= k.createdAt ? timeAgo(k.createdAt) : '—' %></td>
+                <td class="cell-time" title="<%= formatDate(k.lastUsedAt) %>"><%= k.lastUsedAt ? timeAgo(k.lastUsedAt) : '—' %></td>
+                <td class="cell-time" title="<%= formatDate(k.expiresAt) %>"><%= k.expiresAt ? timeAgo(k.expiresAt) : '—' %></td>
                 <td>
                   <div class="table-actions">
                     <% if (k.status !== 'ACTIVE') { %>

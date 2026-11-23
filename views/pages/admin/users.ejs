@@ -2,7 +2,7 @@
 
 <%
   const hasMore = !!(filters.plan);
-  const hasAny = !!(filters.q || filters.status || hasMore);
+  const hasAny = !!(filters.q || filters.status || filters.role || hasMore);
 %>
 <form class="filter-bar" method="GET" action="/admin/users">
   <div class="filter-bar-row">
@@ -11,6 +11,11 @@
       <option value="">All statuses</option>
       <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Active</option>
       <option value="suspended" <%= filters.status === 'suspended' ? 'selected' : '' %>>Suspended</option>
+    </select>
+    <select class="input input-compact" name="role" aria-label="Role">
+      <option value="">All roles</option>
+      <option value="admin" <%= filters.role === 'admin' ? 'selected' : '' %>>Admins</option>
+      <option value="user" <%= filters.role === 'user' ? 'selected' : '' %>>Subscribers</option>
     </select>
     <button class="btn btn-sm" type="submit">Apply</button>
     <button type="button" class="btn btn-sm btn-ghost" id="filterMoreToggle" aria-expanded="<%= hasMore ? 'true' : 'false' %>">
@@ -35,37 +40,58 @@
     <div class="table-scroll"><table class="data-table">
       <thead>
         <tr>
-          <th>User</th><th>Plan</th><th>Status</th><th>Credits</th><th>Monthly limit</th>
-          <th>Keys</th><th>Verifications</th><th>Created</th><th>Last activity</th><th>Actions</th>
+          <th>User</th><th>Plan</th><th>Status</th><th>Remaining this month</th><th class="cell-num">Checks</th><th>Last active</th><th></th>
         </tr>
       </thead>
       <tbody>
-        <% items.forEach(function (u) { %>
+        <% items.forEach(function (u) {
+          const isAdmin = u.role === 'ADMIN';
+          const isSelf = user && user.id === u.id;
+          const pct = u.usage.remainingPct;
+          const tone = u.usage.remaining === 0 ? 'bad' : pct <= 20 ? 'warn' : 'ok'; %>
           <tr>
-            <td><a href="/admin/users/<%= u.id %>"><strong><%= u.name %></strong></a><br><small><%= u.email %></small></td>
+            <td>
+              <div class="cell-user">
+                <span class="feed-avatar"><%= (u.name || u.email).charAt(0).toUpperCase() %></span>
+                <span>
+                  <a href="/admin/users/<%= u.id %>" data-modal><%= u.name %></a>
+                  <% if (isAdmin) { %><span class="badge badge-admin">Admin</span><% } %>
+                  <% if (isSelf) { %><span class="badge badge-muted">You</span><% } %>
+                  <small><%= u.email %></small>
+                </span>
+              </div>
+            </td>
             <td><%= planLabelFn(u.plan) %></td>
             <td><span class="badge badge-<%= u.isActive ? 'ok' : 'off' %>"><%= u.isActive ? 'Active' : 'Suspended' %></span></td>
-            <td><%= formatNumber(u.credits) %></td>
-            <td><%= formatNumber(u.monthlyLimit) %></td>
-            <td><%= u._count.apiKeys %></td>
-            <td><%= u._count.verifications %></td>
-            <td><%= formatDate(u.createdAt) %></td>
-            <td><%= formatDate(u.lastActivity) %></td>
+            <td>
+              <div class="remain" title="<%= formatNumber(u.usage.used) %> used of <%= formatNumber(u.usage.quota) %> this month · <%= formatNumber(u.credits) %> credits<%= u.usage.limitedBy === 'credits' ? ' (limited by credits)' : '' %>">
+                <div class="remain-top">
+                  <strong class="remain-<%= tone %>"><%= formatNumber(u.usage.remaining) %></strong>
+                  <span>left · <%= pct %>%</span>
+                </div>
+                <div class="remain-bar remain-bar-<%= tone %>" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= pct %>" aria-label="Remaining this month"><span style="width:<%= pct %>%"></span></div>
+                <small><%= formatNumber(u.usage.used) %> / <%= formatNumber(u.usage.quota) %> used<%= u.usage.limitedBy === 'credits' ? ' · credit-limited' : '' %></small>
+              </div>
+            </td>
+            <td class="cell-num"><%= formatNumber(u._count.verifications) %></td>
+            <td title="<%= formatDate(u.lastActivity) %>"><%= u.lastActivity ? timeAgo(u.lastActivity) : 'Never' %></td>
             <td>
               <div class="table-actions">
-                <a class="btn btn-sm btn-outline" href="/admin/users/<%= u.id %>">View</a>
-                <a class="btn btn-sm btn-outline" href="/admin/users/<%= u.id %>/edit">Edit</a>
+                <a class="btn btn-sm btn-outline" href="/admin/users/<%= u.id %>" data-modal>View</a>
+                <a class="btn btn-sm btn-outline" href="/admin/users/<%= u.id %>/edit" data-modal>Edit</a>
+                <% if (!isAdmin && !isSelf) { %>
                 <button
                   type="button"
                   class="btn btn-sm <%= u.isActive ? 'btn-ghost-danger' : 'btn-outline' %>"
                   data-open-modal="confirmActionModal"
                   data-action="/admin/users/<%= u.id %>/toggle"
-                  data-title="<%= u.isActive ? 'Disable user' : 'Enable user' %>"
+                  data-title="<%= u.isActive ? 'Suspend user' : 'Enable user' %>"
                   data-message="<%= u.isActive ? 'Suspend ' + u.name + '? They will not be able to verify until re-enabled.' : 'Re-activate ' + u.name + '?' %>"
-                  data-submit="<%= u.isActive ? 'Disable' : 'Enable' %>"
+                  data-submit="<%= u.isActive ? 'Suspend' : 'Enable' %>"
                   data-danger="<%= u.isActive ? '1' : '0' %>"
                   data-back="/admin/users"
-                ><%= u.isActive ? 'Disable' : 'Enable' %></button>
+                ><%= u.isActive ? 'Suspend' : 'Enable' %></button>
+                <% } %>
               </div>
             </td>
           </tr>

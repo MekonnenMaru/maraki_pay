@@ -1,3 +1,7 @@
+<% if (typeof isModal !== 'undefined' && isModal) { %>
+<div class="modal-page" data-modal-title="<%= typeof pageTitle !== 'undefined' ? pageTitle : title %>" data-modal-subtitle="<%= typeof pageSubtitle !== 'undefined' && pageSubtitle ? pageSubtitle : '' %>">
+<%- include('flash') %>
+<% } else { %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -201,3 +205,5 @@
     </header>
     <div class="content">
       <%- include('flash') %>
+
+<% } %>

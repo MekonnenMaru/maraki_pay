@@ -74,13 +74,13 @@
               <br><small class="muted"><code><%= v.requestId.slice(0, 8) %>…</code></small>
             </td>
             <% if (showUserCol) { %>
-              <td><a href="/admin/users/<%= v.user.id %>"><%= v.user.name %></a></td>
+              <td><a href="/admin/users/<%= v.user.id %>" data-modal><%= v.user.name %></a></td>
             <% } %>
             <td><%= v.provider.name %></td>
-            <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= v.status %></span></td>
+            <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= humanize(v.status) %></span></td>
             <td><%= v.amount != null ? v.amount + ' ' + v.currency : '—' %></td>
             <td><%= v.riskScore == null ? '—' : v.riskScore %></td>
-            <td><%= formatDate(v.createdAt) %></td>
+            <td class="cell-time" title="<%= formatDate(v.createdAt) %>"><%= v.createdAt ? timeAgo(v.createdAt) : '—' %></td>
             <td>
               <div class="table-actions">
                 <a class="btn btn-sm btn-outline" href="<%= basePath %>/<%= v.id %>">View</a>

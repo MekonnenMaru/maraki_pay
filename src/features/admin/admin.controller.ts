@@ -102,7 +102,7 @@ function planLabelFn(plans: Awaited<ReturnType<typeof listPlans>>) {
 
 /** Admin. Home counts and recent activity. */
 export async function overview(req: Request, res: Response) {
-  const data = await getAdminOverview();
+  const [data, plans] = await Promise.all([getAdminOverview(), listPlans()]);
   res.render('pages/admin/overview', {
     ...adminLocals(req, {
       title: 'Admin Dashboard',
@@ -111,6 +111,7 @@ export async function overview(req: Request, res: Response) {
       activeNav: 'overview',
     }),
     ...data,
+    planLabelFn: planLabelFn(plans),
   });
 }
 
@@ -124,7 +125,7 @@ export async function usersPage(req: Request, res: Response) {
     ...adminLocals(req, {
       title: 'Users',
       pageTitle: 'Users',
-      pageSubtitle: 'Subscriber accounts and access',
+      pageSubtitle: 'Admins and subscribers, with this month’s remaining verifications',
       activeNav: 'users',
     }),
     ...result,
@@ -175,7 +176,15 @@ export async function userEditPage(req: Request, res: Response) {
   });
 }
 
-async function adminAction(_req: Request, res: Response, path: string, action: () => Promise<unknown>) {
+/** Only same-site admin paths are allowed as redirect targets (no //host or absolute URLs). */
+function safeAdminPath(value: string, fallback: string) {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('/admin') || trimmed.startsWith('//') || /[\\\r\n]/.test(trimmed)) return fallback;
+  return trimmed;
+}
+
+async function adminAction(_req: Request, res: Response, rawPath: string, action: () => Promise<unknown>) {
+  const path = safeAdminPath(rawPath, '/admin');
   try {
     await action();
     return res.redirect(`${path}${path.includes('?') ? '&' : '?'}message=${encodeURIComponent('Updated successfully')}`);
@@ -672,7 +681,7 @@ export async function settingsPage(req: Request, res: Response) {
 
 /** Admin. Opens or closes public registration. */
 export function updateRegistrationSettingsAction(req: Request, res: Response) {
-  return adminAction(req, res, '/admin/settings', async () => {
+  return adminAction(req, res, '/admin/settings?tab=signup', async () => {
     const { updatePlatformRegistration } = await import('../platform/platform.service');
     await updatePlatformRegistration(req.body);
   });

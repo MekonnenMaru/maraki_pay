@@ -9,6 +9,7 @@ import { lockApiKey, enableApiKey, disableApiKey, deleteApiKey } from '../api-ke
 import { getPurchasedTopUpThisMonth } from '../credits/credit.service';
 import { getDefaultPlan, requireActivePlan } from '../catalog/catalog.service';
 import { addDays, syncSubscriptionStatus } from '../subscription/subscription.service';
+import { attachProviderLogos } from '../providers/provider-logos';
 
 type ActorMeta = {
   actorUserId?: string;
@@ -16,158 +17,164 @@ type ActorMeta = {
   userAgent?: string | null;
 };
 
-/** Admin. Counts for the admin home. */
+const DONE_STATUSES = ['VERIFIED', 'FAILED', 'NOT_FOUND'] as const;
+
+function successRate(rows: Array<{ status: string; _count: { _all: number } }>): number | null {
+  let verified = 0;
+  let decided = 0;
+  for (const row of rows) {
+    if (!(DONE_STATUSES as readonly string[]).includes(row.status)) continue;
+    decided += row._count._all;
+    if (row.status === 'VERIFIED') verified += row._count._all;
+  }
+  return decided ? Math.round((verified / decided) * 1000) / 10 : null;
+}
+
+/** Admin. What needs attention, headline numbers, trend, and recent activity. */
 export async function getAdminOverview() {
   const today = startOfDay();
+  const yesterday = addDays(today, -1);
   const monthStart = startOfMonth();
+  const lastMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1);
   const dayLabels = lastNDays(14);
+  const chartStart = new Date(`${dayLabels[0]}T00:00:00`);
+  const weekStart = addDays(today, -6);
 
   const [
-    users,
-    activeUsers,
-    subscribers,
-    verifications,
-    verifiedCount,
-    failedCount,
-    todayVerifications,
-    apiRequests,
-    todayRequests,
-    creditsUsedAgg,
-    activeProviders,
-    activeKeys,
+    todayCount,
+    yesterdayCount,
+    monthStatus,
+    lastMonthStatus,
+    activeSubscribers,
+    newSubscribers,
+    revenueMonth,
+    revenueLastMonth,
+    pendingPaymentCount,
+    pendingPayments,
+    chartRows,
     recentVerifications,
     recentUsers,
-    recentKeys,
-    recentCredits,
-    recentProviderAudits,
-    chartVerifications,
-    chartUsage,
-    chartCredits,
-    providerUsage,
   ] = await Promise.all([
-    prisma.user.count(),
-    prisma.user.count({ where: { isActive: true } }),
-    prisma.user.count({ where: { role: UserRole.USER } }),
-    prisma.verification.count(),
-    prisma.verification.count({ where: { status: 'VERIFIED' } }),
-    prisma.verification.count({ where: { status: { in: ['FAILED', 'NOT_FOUND'] } } }),
     prisma.verification.count({ where: { createdAt: { gte: today } } }),
-    prisma.apiUsage.count(),
-    prisma.apiUsage.count({ where: { createdAt: { gte: today } } }),
-    prisma.creditTransaction.aggregate({
-      where: { type: 'VERIFICATION' },
-      _sum: { amount: true },
+    prisma.verification.count({ where: { createdAt: { gte: yesterday, lt: today } } }),
+    prisma.verification.groupBy({ by: ['status'], where: { createdAt: { gte: monthStart } }, _count: { _all: true } }),
+    prisma.verification.groupBy({
+      by: ['status'],
+      where: { createdAt: { gte: lastMonthStart, lt: monthStart } },
+      _count: { _all: true },
     }),
-    prisma.provider.count({ where: { isActive: true } }),
-    prisma.apiKey.count({ where: { status: 'ACTIVE' } }),
+    prisma.user.count({ where: { role: UserRole.USER, isActive: true } }),
+    prisma.user.count({ where: { role: UserRole.USER, createdAt: { gte: monthStart } } }),
+    prisma.paymentOrder.aggregate({
+      where: { status: 'PAID', paidAt: { gte: monthStart } },
+      _sum: { amountEtb: true },
+      _count: { _all: true },
+    }),
+    prisma.paymentOrder.aggregate({
+      where: { status: 'PAID', paidAt: { gte: lastMonthStart, lt: monthStart } },
+      _sum: { amountEtb: true },
+    }),
+    prisma.paymentOrder.count({ where: { status: 'SUBMITTED' } }),
+    prisma.paymentOrder.findMany({
+      where: { status: 'SUBMITTED' },
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { createdAt: 'asc' },
+      take: 4,
+    }),
+    prisma.verification.findMany({
+      where: { createdAt: { gte: chartStart } },
+      select: { createdAt: true, status: true, providerId: true },
+    }),
     prisma.verification.findMany({
       include: {
-        user: { select: { name: true, email: true } },
+        user: { select: { id: true, name: true } },
         provider: { select: { name: true, code: true } },
       },
       orderBy: { createdAt: 'desc' },
-      take: 8,
+      take: 6,
     }),
     prisma.user.findMany({
       where: { role: UserRole.USER },
       orderBy: { createdAt: 'desc' },
       take: 5,
-      select: { id: true, name: true, email: true, createdAt: true, plan: true },
-    }),
-    prisma.apiKey.findMany({
-      include: { user: { select: { name: true, email: true } } },
-      orderBy: { createdAt: 'desc' },
-      take: 5,
-    }),
-    prisma.creditTransaction.findMany({
-      include: { user: { select: { name: true, email: true } } },
-      orderBy: { createdAt: 'desc' },
-      take: 5,
-    }),
-    prisma.auditLog.findMany({
-      where: { action: { in: ['PROVIDER_CREATED', 'PROVIDER_UPDATED', 'PROVIDER_ENABLED', 'PROVIDER_DISABLED'] } },
-      orderBy: { createdAt: 'desc' },
-      take: 5,
-    }),
-    prisma.verification.findMany({
-      where: { createdAt: { gte: new Date(dayLabels[0]) } },
-      select: { createdAt: true, status: true, providerId: true },
-    }),
-    prisma.apiUsage.findMany({
-      where: { createdAt: { gte: new Date(dayLabels[0]) } },
-      select: { createdAt: true },
-    }),
-    prisma.creditTransaction.findMany({
-      where: { type: 'VERIFICATION', createdAt: { gte: new Date(dayLabels[0]) } },
-      select: { createdAt: true, amount: true },
-    }),
-    prisma.verification.groupBy({
-      by: ['providerId'],
-      _count: { _all: true },
-      orderBy: { _count: { providerId: 'desc' } },
+      select: { id: true, name: true, email: true, createdAt: true, plan: true, isActive: true },
     }),
   ]);
 
-  const perDay: Record<string, { total: number; verified: number; failed: number; usage: number; credits: number }> = {};
-  for (const label of dayLabels) {
-    perDay[label] = { total: 0, verified: 0, failed: 0, usage: 0, credits: 0 };
-  }
-  for (const row of chartVerifications) {
+  // Daily trend, split by outcome.
+  const perDay: Record<string, { verified: number; failed: number; other: number }> = {};
+  for (const label of dayLabels) perDay[label] = { verified: 0, failed: 0, other: 0 };
+
+  // Provider health over the last 7 days.
+  const perProvider = new Map<string, { total: number; verified: number; failed: number }>();
+
+  for (const row of chartRows) {
     const key = dateKey(row.createdAt);
-    if (!perDay[key]) continue;
-    perDay[key].total += 1;
-    if (row.status === 'VERIFIED') perDay[key].verified += 1;
-    if (row.status === 'FAILED' || row.status === 'NOT_FOUND') perDay[key].failed += 1;
-  }
-  for (const row of chartUsage) {
-    const key = dateKey(row.createdAt);
-    if (perDay[key]) perDay[key].usage += 1;
-  }
-  for (const row of chartCredits) {
-    const key = dateKey(row.createdAt);
-    if (perDay[key]) perDay[key].credits += Math.abs(row.amount);
+    const bucket = perDay[key];
+    if (bucket) {
+      if (row.status === 'VERIFIED') bucket.verified += 1;
+      else if (row.status === 'FAILED' || row.status === 'NOT_FOUND') bucket.failed += 1;
+      else bucket.other += 1;
+    }
+    if (row.createdAt >= weekStart) {
+      const p = perProvider.get(row.providerId) ?? { total: 0, verified: 0, failed: 0 };
+      p.total += 1;
+      if (row.status === 'VERIFIED') p.verified += 1;
+      if (row.status === 'FAILED' || row.status === 'NOT_FOUND') p.failed += 1;
+      perProvider.set(row.providerId, p);
+    }
   }
 
-  const providerIds = providerUsage.map((p) => p.providerId);
-  const providers = providerIds.length
-    ? await prisma.provider.findMany({ where: { id: { in: providerIds } }, select: { id: true, name: true, code: true } })
-    : [];
-  const providerMap = Object.fromEntries(providers.map((p) => [p.id, p]));
+  const activeProviders = await prisma.provider.findMany({
+    where: { isActive: true },
+    select: { id: true, name: true, code: true },
+    orderBy: { name: 'asc' },
+  });
+  const providerHealth = attachProviderLogos(activeProviders)
+    .map((p) => {
+      const s = perProvider.get(p.id) ?? { total: 0, verified: 0, failed: 0 };
+      const decided = s.verified + s.failed;
+      return {
+        ...p,
+        total: s.total,
+        verified: s.verified,
+        failed: s.failed,
+        rate: decided ? Math.round((s.verified / decided) * 100) : null,
+      };
+    })
+    .sort((a, b) => b.total - a.total);
+
+  // Flag a bank when at least 5 checks this week and under 60% pass.
+  const weakProviders = providerHealth.filter((p) => p.rate != null && p.total >= 5 && p.rate < 60);
 
   return {
-    stats: {
-      users,
-      activeUsers,
-      subscribers,
-      verifications,
-      verifiedCount,
-      failedCount,
-      apiRequests,
-      creditsUsed: Math.abs(creditsUsedAgg._sum.amount ?? 0),
-      activeProviders,
-      activeKeys,
-      todayRequests,
-      todayVerifications,
-      monthStart,
+    attention: {
+      pendingPaymentCount,
+      pendingPayments,
+      weakProviders,
+    },
+    kpis: {
+      today: todayCount,
+      yesterday: yesterdayCount,
+      successRate: successRate(monthStatus),
+      successRateLastMonth: successRate(lastMonthStatus),
+      monthChecks: monthStatus.reduce((sum, r) => sum + r._count._all, 0),
+      activeSubscribers,
+      newSubscribers,
+      revenue: revenueMonth._sum.amountEtb ?? 0,
+      revenueOrders: revenueMonth._count._all,
+      revenueLastMonth: revenueLastMonth._sum.amountEtb ?? 0,
     },
     charts: {
       labels: dayLabels,
-      verifications: dayLabels.map((d) => perDay[d].total),
       verified: dayLabels.map((d) => perDay[d].verified),
       failed: dayLabels.map((d) => perDay[d].failed),
-      usage: dayLabels.map((d) => perDay[d].usage),
-      credits: dayLabels.map((d) => perDay[d].credits),
-      providers: providerUsage.map((row) => ({
-        name: providerMap[row.providerId]?.name ?? 'Unknown',
-        count: row._count._all,
-      })),
+      other: dayLabels.map((d) => perDay[d].other),
     },
+    providerHealth,
     recent: {
       verifications: recentVerifications,
       users: recentUsers,
-      apiKeys: recentKeys,
-      credits: recentCredits,
-      providers: recentProviderAudits,
     },
   };
 }
@@ -175,13 +182,15 @@ export async function getAdminOverview() {
 /** @deprecated use getAdminOverview */
 export async function getAdminStats() {
   const overview = await getAdminOverview();
-  return overview.stats;
+  return overview.kpis;
 }
 
 /** Admin. Subscribers, with search and paging. */
 export async function listUsers(query: Record<string, unknown> = {}) {
   const { page, limit, skip } = parsePagination(query, { limit: 25 });
-  const where: Prisma.UserWhereInput = { role: UserRole.USER };
+  const where: Prisma.UserWhereInput = {};
+  if (query.role === 'admin') where.role = UserRole.ADMIN;
+  if (query.role === 'user') where.role = UserRole.USER;
   if (typeof query.q === 'string' && query.q.trim()) {
     where.OR = [
       { name: { contains: query.q.trim() } },
@@ -212,18 +221,53 @@ export async function listUsers(query: Record<string, unknown> = {}) {
         verifications: { select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
         apiUsages: { select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
       },
-      orderBy: { createdAt: 'desc' },
+      // Admins first (enum order USER, ADMIN), then newest.
+      orderBy: [{ role: 'desc' }, { createdAt: 'desc' }],
       skip,
       take: limit,
     }),
     prisma.user.count({ where }),
   ]);
 
+  // This month's usage for the users on this page only (two grouped queries, not one per user).
+  const ids = items.map((u) => u.id);
+  const monthStart = startOfMonth();
+  const [usedRows, topUpRows] = ids.length
+    ? await Promise.all([
+        prisma.verification.groupBy({
+          by: ['userId'],
+          where: { userId: { in: ids }, createdAt: { gte: monthStart } },
+          _count: { _all: true },
+        }),
+        prisma.creditTransaction.groupBy({
+          by: ['userId'],
+          where: { userId: { in: ids }, type: 'PURCHASE', amount: { gt: 0 }, createdAt: { gte: monthStart } },
+          _sum: { amount: true },
+        }),
+      ])
+    : [[], []];
+  const usedBy = new Map(usedRows.map((r) => [r.userId, r._count._all]));
+  const topUpBy = new Map(topUpRows.map((r) => [r.userId, r._sum.amount ?? 0]));
+
   return {
-    items: items.map((user) => ({
-      ...user,
-      lastActivity: user.apiUsages[0]?.createdAt || user.verifications[0]?.createdAt || user.updatedAt,
-    })),
+    items: items.map((user) => {
+      const used = usedBy.get(user.id) ?? 0;
+      const quota = user.monthlyLimit + (topUpBy.get(user.id) ?? 0);
+      const quotaLeft = Math.max(0, quota - used);
+      const remaining = Math.max(0, Math.min(user.credits, quotaLeft));
+      return {
+        ...user,
+        lastActivity: user.apiUsages[0]?.createdAt || user.verifications[0]?.createdAt || user.updatedAt,
+        usage: {
+          used,
+          quota,
+          remaining,
+          // Share of this month's allowance still available (what the bar shows).
+          remainingPct: quota ? Math.round((Math.min(quotaLeft, remaining) / quota) * 100) : 0,
+          limitedBy: user.credits < quotaLeft ? 'credits' : 'quota',
+        },
+      };
+    }),
     pagination: paginationMeta(page, limit, total),
   };
 }
@@ -523,21 +567,25 @@ export async function getSubscriberOverview(userId: string) {
       take: 8,
     }),
     prisma.verification.findMany({
-      where: { userId, createdAt: { gte: new Date(dayLabels[0]) } },
+      where: { userId, createdAt: { gte: new Date(`${dayLabels[0]}T00:00:00`) } },
       select: { createdAt: true, status: true },
     }),
     prisma.apiUsage.findMany({
-      where: { userId, createdAt: { gte: new Date(dayLabels[0]) } },
+      where: { userId, createdAt: { gte: new Date(`${dayLabels[0]}T00:00:00`) } },
       select: { createdAt: true },
     }),
     getPurchasedTopUpThisMonth(userId),
   ]);
 
-  const perDay: Record<string, { verifications: number; requests: number }> = {};
-  for (const label of dayLabels) perDay[label] = { verifications: 0, requests: 0 };
+  const perDay: Record<string, { verifications: number; verified: number; failed: number; requests: number }> = {};
+  for (const label of dayLabels) perDay[label] = { verifications: 0, verified: 0, failed: 0, requests: 0 };
   for (const row of chartRows) {
     const key = dateKey(row.createdAt);
-    if (perDay[key]) perDay[key].verifications += 1;
+    const bucket = perDay[key];
+    if (!bucket) continue;
+    bucket.verifications += 1;
+    if (row.status === 'VERIFIED') bucket.verified += 1;
+    else if (row.status === 'FAILED' || row.status === 'NOT_FOUND') bucket.failed += 1;
   }
   for (const row of usageRows) {
     const key = dateKey(row.createdAt);
@@ -553,12 +601,15 @@ export async function getSubscriberOverview(userId: string) {
       todayRequests,
       topUpThisMonth,
       remainingLimit: Math.max(0, profile.monthlyLimit + topUpThisMonth - monthCount),
+      successRate: verified + failed ? Math.round((verified / (verified + failed)) * 1000) / 10 : null,
     },
     recent,
     charts: {
       labels: dayLabels,
       verifications: dayLabels.map((d) => perDay[d].verifications),
       requests: dayLabels.map((d) => perDay[d].requests),
+      verified: dayLabels.map((d) => perDay[d].verified),
+      failed: dayLabels.map((d) => perDay[d].failed),
     },
   };
 }

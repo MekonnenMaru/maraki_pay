@@ -1,6 +1,6 @@
 <%- include('../../partials/app-shell-start') %>
 
-<div class="toolbar">
+<div class="toolbar page-only">
   <a class="btn btn-sm btn-outline" href="/admin/webhooks">← All webhooks</a>
 </div>
 
@@ -11,8 +11,8 @@
       <div><dt>Provider</dt><dd><%= event.provider.name %></dd></div>
       <div><dt>Event ID</dt><dd><code><%= event.eventId %></code></dd></div>
       <div><dt>Type</dt><dd><%= event.eventType || '—' %></dd></div>
-      <div><dt>Signature</dt><dd><%= event.signatureValid ? 'Valid' : 'Invalid' %></dd></div>
-      <div><dt>Processed</dt><dd><%= event.processed ? 'Yes' : 'No' %></dd></div>
+      <div><dt>Signature</dt><dd><span class="badge badge-<%= event.signatureValid ? 'ok' : 'off' %>"><%= event.signatureValid ? 'Valid' : 'Invalid' %></span></dd></div>
+      <div><dt>Processed</dt><dd><span class="badge badge-<%= event.processed ? 'ok' : 'warn' %>"><%= event.processed ? 'Processed' : 'Pending' %></span></dd></div>
       <div><dt>Received</dt><dd><%= formatDate(event.receivedAt) %></dd></div>
       <div><dt>Processed at</dt><dd><%= formatDate(event.processedAt) %></dd></div>
       <div><dt>Error</dt><dd><%= event.errorMessage || '—' %></dd></div>

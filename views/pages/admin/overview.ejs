@@ -1,124 +1,164 @@
 <%- include('../../partials/app-shell-start') %>
+<%
+  const k = kpis;
+  const todayDelta = trendDelta(k.today, k.yesterday);
+  const revenueDelta = trendDelta(k.revenue, k.revenueLastMonth);
+  const ratePts = k.successRate != null && k.successRateLastMonth != null
+    ? Math.round((k.successRate - k.successRateLastMonth) * 10) / 10
+    : null;
+  const hasAttention = attention.pendingPaymentCount > 0 || attention.weakProviders.length > 0;
+%>
 
-<div class="kpi-grid">
-  <div class="kpi"><div class="lbl">Total users</div><div class="num"><%= formatNumber(stats.users) %></div></div>
-  <div class="kpi"><div class="lbl">Active users</div><div class="num"><%= formatNumber(stats.activeUsers) %></div></div>
-  <div class="kpi"><div class="lbl">Verifications</div><div class="num"><%= formatNumber(stats.verifications) %></div></div>
-  <div class="kpi"><div class="lbl">Successful</div><div class="num"><%= formatNumber(stats.verifiedCount) %></div></div>
-  <div class="kpi"><div class="lbl">Failed</div><div class="num"><%= formatNumber(stats.failedCount) %></div></div>
-  <div class="kpi"><div class="lbl">API requests</div><div class="num"><%= formatNumber(stats.apiRequests) %></div></div>
-  <div class="kpi"><div class="lbl">Credits used</div><div class="num"><%= formatNumber(stats.creditsUsed) %></div></div>
-  <div class="kpi"><div class="lbl">Active providers</div><div class="num"><%= formatNumber(stats.activeProviders) %></div></div>
-  <div class="kpi"><div class="lbl">Requests today</div><div class="num"><%= formatNumber(stats.todayRequests) %></div></div>
-  <div class="kpi"><div class="lbl">Verifications today</div><div class="num"><%= formatNumber(stats.todayVerifications) %></div></div>
+<% if (hasAttention) { %>
+<section class="dash-attention" aria-label="Needs attention">
+  <% if (attention.pendingPaymentCount > 0) { %>
+  <div class="attn-card attn-warn">
+    <div class="attn-head">
+      <span class="attn-dot"></span>
+      <h2><%= attention.pendingPaymentCount %> payment<%= attention.pendingPaymentCount === 1 ? '' : 's' %> waiting for review</h2>
+      <a class="btn btn-sm" href="/admin/payments?status=SUBMITTED">Review</a>
+    </div>
+    <ul class="attn-list">
+      <% attention.pendingPayments.forEach(function (p) { %>
+        <li>
+          <a href="/admin/payments/<%= p.id %>" data-modal>
+            <span class="attn-main"><strong><%= p.user.name %></strong> · <%= p.label %></span>
+            <span class="attn-meta"><%= formatNumber(p.amountEtb) %> ETB · <%= timeAgo(p.createdAt) %></span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+  </div>
+  <% } %>
+  <% if (attention.weakProviders.length > 0) { %>
+  <div class="attn-card attn-danger">
+    <div class="attn-head">
+      <span class="attn-dot"></span>
+      <h2>Low success rate this week</h2>
+      <a class="btn btn-sm btn-outline" href="/admin/providers">Providers</a>
+    </div>
+    <ul class="attn-list">
+      <% attention.weakProviders.forEach(function (p) { %>
+        <li>
+          <a href="/admin/verifications?provider=<%= encodeURIComponent(p.code) %>">
+            <span class="attn-main"><strong><%= p.name %></strong></span>
+            <span class="attn-meta"><%= p.rate %>% passed · <%= formatNumber(p.total) %> checks</span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+  </div>
+  <% } %>
+</section>
+<% } else { %>
+<div class="dash-allclear">
+  <span class="attn-dot"></span> All clear. No payments are waiting for review and every bank is passing checks.
+</div>
+<% } %>
+
+<div class="stat-grid">
+  <a class="stat" href="/admin/verifications">
+    <span class="stat-lbl">Verifications today</span>
+    <span class="stat-num"><%= formatNumber(k.today) %></span>
+    <span class="stat-foot">
+      <% if (todayDelta) { %><span class="trend trend-<%= todayDelta.dir %>"><%= todayDelta.dir === 'down' ? '↓' : todayDelta.dir === 'up' ? '↑' : '→' %> <%= todayDelta.pct %>%</span> vs yesterday<% } else { %><%= formatNumber(k.yesterday) %> yesterday<% } %>
+    </span>
+  </a>
+  <a class="stat" href="/admin/verifications?status=VERIFIED">
+    <span class="stat-lbl">Success rate · this month</span>
+    <span class="stat-num"><%= k.successRate != null ? k.successRate + '%' : '—' %></span>
+    <span class="stat-foot">
+      <% if (ratePts != null) { %><span class="trend trend-<%= ratePts > 0 ? 'up' : ratePts < 0 ? 'down' : 'flat' %>"><%= ratePts > 0 ? '+' : '' %><%= ratePts %> pts</span> vs last month · <% } %><%= formatNumber(k.monthChecks) %> checks
+    </span>
+  </a>
+  <a class="stat" href="/admin/users">
+    <span class="stat-lbl">Active subscribers</span>
+    <span class="stat-num"><%= formatNumber(k.activeSubscribers) %></span>
+    <span class="stat-foot">
+      <% if (k.newSubscribers > 0) { %><span class="trend trend-up">+<%= formatNumber(k.newSubscribers) %></span> joined this month<% } else { %>No new sign-ups this month<% } %>
+    </span>
+  </a>
+  <a class="stat" href="/admin/payments?status=PAID">
+    <span class="stat-lbl">Revenue · this month</span>
+    <span class="stat-num"><%= formatNumber(k.revenue) %> <small>ETB</small></span>
+    <span class="stat-foot">
+      <% if (revenueDelta) { %><span class="trend trend-<%= revenueDelta.dir %>"><%= revenueDelta.dir === 'down' ? '↓' : revenueDelta.dir === 'up' ? '↑' : '→' %> <%= revenueDelta.pct %>%</span> vs last month · <% } %><%= formatNumber(k.revenueOrders) %> payment<%= k.revenueOrders === 1 ? '' : 's' %>
+    </span>
+  </a>
 </div>
 
-<div class="split-grid">
+<div class="dash-grid">
   <div class="panel">
-    <div class="panel-head"><h2>Verification requests</h2></div>
-    <div class="panel-body"><canvas id="chartVerifications" height="140"></canvas></div>
+    <div class="panel-head">
+      <h2>Verifications · last 14 days</h2>
+      <a href="/admin/usage" class="btn btn-sm btn-ghost">Usage details</a>
+    </div>
+    <div class="panel-body"><div class="chart-box"><canvas id="chartOutcome" aria-label="Verifications per day, passed versus failed"></canvas></div></div>
   </div>
   <div class="panel">
-    <div class="panel-head"><h2>Successful vs failed</h2></div>
-    <div class="panel-body"><canvas id="chartOutcome" height="140"></canvas></div>
-  </div>
-  <div class="panel">
-    <div class="panel-head"><h2>API usage</h2></div>
-    <div class="panel-body"><canvas id="chartUsage" height="140"></canvas></div>
-  </div>
-  <div class="panel">
-    <div class="panel-head"><h2>Credit consumption</h2></div>
-    <div class="panel-body"><canvas id="chartCredits" height="140"></canvas></div>
+    <div class="panel-head">
+      <h2>Bank health · 7 days</h2>
+      <a href="/admin/providers" class="btn btn-sm btn-ghost">Manage</a>
+    </div>
+    <div class="panel-body flush">
+      <% if (providerHealth.length === 0) { %><div class="empty"><p>No active providers.</p></div>
+      <% } else { %>
+      <ul class="health-list">
+        <% providerHealth.forEach(function (p) {
+          const tone = p.rate == null ? 'idle' : p.rate >= 85 ? 'ok' : p.rate >= 60 ? 'warn' : 'bad'; %>
+          <li>
+            <a href="/admin/verifications?provider=<%= encodeURIComponent(p.code) %>">
+              <span class="health-logo">
+                <% if (p.logoUrl) { %><img src="<%= p.logoUrl %>" alt="" loading="lazy"><% } else { %><%= p.name.charAt(0) %><% } %>
+              </span>
+              <span class="health-name"><%= p.name %><small><%= formatNumber(p.total) %> checks</small></span>
+              <span class="health-rate health-<%= tone %>"><%= p.rate == null ? '—' : p.rate + '%' %></span>
+              <span class="health-bar"><span class="health-<%= tone %>" style="width:<%= p.rate == null ? 0 : p.rate %>%"></span></span>
+            </a>
+          </li>
+        <% }); %>
+      </ul>
+      <% } %>
+    </div>
   </div>
 </div>
 
-<div class="panel">
-  <div class="panel-head"><h2>Provider usage</h2></div>
-  <div class="panel-body"><canvas id="chartProviders" height="120"></canvas></div>
-</div>
-
-<div class="split-grid">
+<div class="dash-grid dash-grid-even">
   <div class="panel">
-    <div class="panel-head"><h2>Recent verifications</h2><a href="/admin/verifications" class="btn btn-sm btn-ghost">View all</a></div>
+    <div class="panel-head"><h2>Latest verifications</h2><a href="/admin/verifications" class="btn btn-sm btn-ghost">View all</a></div>
     <div class="panel-body flush">
       <% if (recent.verifications.length === 0) { %><div class="empty"><p>No verifications yet.</p></div>
       <% } else { %>
-      <div class="table-scroll"><table class="data-table">
-        <thead><tr><th>Reference</th><th>User</th><th>Provider</th><th>Status</th></tr></thead>
-        <tbody>
-          <% recent.verifications.forEach(function (v) { %>
-            <tr>
-              <td><a href="/admin/verifications/<%= v.id %>"><strong><%= v.reference %></strong></a></td>
-              <td><%= v.user.name %></td>
-              <td><%= v.provider.name %></td>
-              <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= v.status %></span></td>
-            </tr>
-          <% }); %>
-        </tbody>
-      </table></div>
+      <ul class="feed">
+        <% recent.verifications.forEach(function (v) { %>
+          <li>
+            <a href="/admin/verifications/<%= v.id %>" data-modal>
+              <span class="badge badge-<%= badgeClass(v.status) %>"><%= humanize(v.status) %></span>
+              <span class="feed-main"><strong><%= v.reference %></strong><small><%= v.provider.name %> · <%= v.user.name %></small></span>
+              <span class="feed-side"><%= v.amount != null ? formatNumber(Number(v.amount)) + ' ' + v.currency : '' %><small><%= timeAgo(v.createdAt) %></small></span>
+            </a>
+          </li>
+        <% }); %>
+      </ul>
       <% } %>
     </div>
   </div>
   <div class="panel">
-    <div class="panel-head"><h2>New users</h2><a href="/admin/users" class="btn btn-sm btn-ghost">View all</a></div>
+    <div class="panel-head"><h2>Newest subscribers</h2><a href="/admin/users" class="btn btn-sm btn-ghost">View all</a></div>
     <div class="panel-body flush">
       <% if (recent.users.length === 0) { %><div class="empty"><p>No subscribers yet.</p></div>
       <% } else { %>
-      <div class="table-scroll"><table class="data-table">
-        <thead><tr><th>Name</th><th>Plan</th><th>Joined</th></tr></thead>
-        <tbody>
-          <% recent.users.forEach(function (u) { %>
-            <tr>
-              <td><a href="/admin/users/<%= u.id %>"><strong><%= u.name %></strong></a><br><small><%= u.email %></small></td>
-              <td><%= u.plan %></td>
-              <td><%= formatDate(u.createdAt) %></td>
-            </tr>
-          <% }); %>
-        </tbody>
-      </table></div>
-      <% } %>
-    </div>
-  </div>
-</div>
-
-<div class="split-grid">
-  <div class="panel">
-    <div class="panel-head"><h2>API key creation</h2></div>
-    <div class="panel-body flush">
-      <% if (recent.apiKeys.length === 0) { %><div class="empty"><p>No keys created yet.</p></div>
-      <% } else { %>
-      <div class="table-scroll"><table class="data-table">
-        <thead><tr><th>Name</th><th>Owner</th><th>Created</th></tr></thead>
-        <tbody>
-          <% recent.apiKeys.forEach(function (k) { %>
-            <tr>
-              <td><strong><%= k.name %></strong><br><code><%= k.keyPrefix %>••••</code></td>
-              <td><%= k.user.name %></td>
-              <td><%= formatDate(k.createdAt) %></td>
-            </tr>
-          <% }); %>
-        </tbody>
-      </table></div>
-      <% } %>
-    </div>
-  </div>
-  <div class="panel">
-    <div class="panel-head"><h2>Credit transactions</h2><a href="/admin/credits" class="btn btn-sm btn-ghost">View all</a></div>
-    <div class="panel-body flush">
-      <% if (recent.credits.length === 0) { %><div class="empty"><p>No credit activity yet.</p></div>
-      <% } else { %>
-      <div class="table-scroll"><table class="data-table">
-        <thead><tr><th>User</th><th>Type</th><th>Amount</th></tr></thead>
-        <tbody>
-          <% recent.credits.forEach(function (c) { %>
-            <tr>
-              <td><%= c.user.name %></td>
-              <td><span class="badge badge-<%= badgeClass(c.type) %>"><%= c.type %></span></td>
-              <td><strong><%= c.amount > 0 ? '+' : '' %><%= c.amount %></strong></td>
-            </tr>
-          <% }); %>
-        </tbody>
-      </table></div>
+      <ul class="feed">
+        <% recent.users.forEach(function (u) { %>
+          <li>
+            <a href="/admin/users/<%= u.id %>" data-modal>
+              <span class="feed-avatar"><%= (u.name || u.email).charAt(0).toUpperCase() %></span>
+              <span class="feed-main"><strong><%= u.name %></strong><small><%= u.email %></small></span>
+              <span class="feed-side"><span class="badge badge-<%= u.isActive ? 'muted' : 'off' %>"><%= u.isActive ? planLabelFn(u.plan) : 'Suspended' %></span><small><%= timeAgo(u.createdAt) %></small></span>
+            </a>
+          </li>
+        <% }); %>
+      </ul>
       <% } %>
     </div>
   </div>

@@ -1,5 +1,5 @@
 <div class="toolbar">
-  <a class="btn btn-sm btn-outline" href="<%= backUrl %>">← Back to logs</a>
+  <a class="btn btn-sm btn-outline page-only" href="<%= backUrl %>">← Back to logs</a>
   <div class="table-actions">
     <button
       type="button"
@@ -16,7 +16,7 @@
 </div>
 
 <div class="kpi-grid">
-  <div class="kpi"><div class="lbl">Status</div><div class="num" style="font-size:1.1rem"><span class="badge badge-<%= badgeClass(record.status) %>"><%= record.status %></span></div></div>
+  <div class="kpi"><div class="lbl">Status</div><div class="num" style="font-size:1.1rem"><span class="badge badge-<%= badgeClass(record.status) %>"><%= humanize(record.status) %></span></div></div>
   <div class="kpi"><div class="lbl">Amount</div><div class="num"><%= record.amount != null ? record.amount + ' ' + record.currency : '—' %></div></div>
   <div class="kpi"><div class="lbl">Risk score</div><div class="num"><%= record.riskScore == null ? '—' : record.riskScore %></div></div>
   <div class="kpi"><div class="lbl">Response time</div><div class="num"><%= record.responseTimeMs != null ? record.responseTimeMs + ' ms' : '—' %></div></div>
@@ -51,9 +51,9 @@
         <% record.attempts.forEach(function (a) { %>
           <tr>
             <td><%= a.provider.name %></td>
-            <td><span class="badge badge-<%= badgeClass(a.status) %>"><%= a.status %></span></td>
-            <td><%= formatDate(a.startedAt) %></td>
-            <td><%= formatDate(a.completedAt) %></td>
+            <td><span class="badge badge-<%= badgeClass(a.status) %>"><%= humanize(a.status) %></span></td>
+            <td class="cell-time" title="<%= formatDate(a.startedAt) %>"><%= a.startedAt ? timeAgo(a.startedAt) : '—' %></td>
+            <td class="cell-time" title="<%= formatDate(a.completedAt) %>"><%= a.completedAt ? timeAgo(a.completedAt) : '—' %></td>
             <td><%= a.responseTimeMs != null ? a.responseTimeMs + ' ms' : '—' %></td>
             <td><%= a.errorMessage || '—' %></td>
           </tr>

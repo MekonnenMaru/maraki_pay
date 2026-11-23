@@ -1,80 +1,81 @@
 <%- include('../../partials/app-shell-start') %>
+<%
+  const statusTone = order.status === 'PAID' ? 'ok' : order.status === 'SUBMITTED' ? 'warn' : (order.status === 'REJECTED' || order.status === 'CANCELLED') ? 'off' : 'muted';
+  const isOpen = order.status !== 'PAID' && order.status !== 'CANCELLED' && order.status !== 'REJECTED';
+%>
+
+<div class="toolbar page-only">
+  <a href="/admin/payments" class="btn btn-sm btn-outline">← Payment queue</a>
+</div>
+
+<section class="entity-head">
+  <div class="entity-main">
+    <h2><%= formatNumber(order.amountEtb) %> ETB <span class="badge badge-<%= statusTone %>"><%= humanize(order.status) %></span></h2>
+    <p class="entity-sub"><%= order.label %> · <%= order.kind === 'PLAN' ? 'Plan' : 'Credit pack' %> · created <%= timeAgo(order.createdAt) %></p>
+  </div>
+</section>
+
+<% if (isOpen) { %>
+<div class="panel">
+  <div class="panel-head"><h2>Review</h2></div>
+  <div class="panel-body">
+    <% if (!order.paymentReference) { %>
+      <p class="muted" style="margin-bottom:1rem">The subscriber has not submitted a transaction reference yet.</p>
+    <% } %>
+    <div class="form-grid">
+      <form method="POST" action="/admin/payments/<%= order.id %>/confirm" data-confirm="Mark this payment as paid and apply the <%= order.kind === 'PLAN' ? 'plan' : 'credit pack' %> to <%= order.user.name %>?">
+        <p class="section-title">Approve</p>
+        <p class="muted" style="margin-bottom:.75rem">Applies the <%= order.kind === 'PLAN' ? 'plan change' : 'credit pack' %> to the subscriber's account right away.</p>
+        <button class="btn" type="submit">Confirm &amp; apply</button>
+      </form>
+      <form method="POST" action="/admin/payments/<%= order.id %>/reject">
+        <p class="section-title">Reject</p>
+        <div class="form-group">
+          <textarea class="input" name="note" rows="2" placeholder="Note to the subscriber, e.g. reference did not match the amount" aria-label="Note to subscriber"></textarea>
+        </div>
+        <button class="btn btn-danger" type="submit" data-confirm="Reject this payment?">Reject payment</button>
+      </form>
+    </div>
+  </div>
+</div>
+<% } %>
 
 <div class="split-grid">
   <div class="panel">
-    <div class="panel-head"><h2>Order</h2></div>
+    <div class="panel-head"><h2>Details</h2></div>
     <div class="panel-body">
       <dl class="meta-list">
-        <div><dt>Item</dt><dd><%= order.label %></dd></div>
-        <div><dt>Type</dt><dd><%= order.kind.replace('_', ' ') %></dd></div>
-        <div><dt>Amount</dt><dd><strong><%= order.amountEtb.toLocaleString() %> ETB</strong></dd></div>
-        <div><dt>Status</dt><dd><span class="badge badge-<%= order.status === 'PAID' ? 'ok' : (order.status === 'SUBMITTED' ? 'warn' : (order.status === 'REJECTED' || order.status === 'CANCELLED' ? 'off' : 'muted')) %>"><%= order.status.replace(/_/g, ' ') %></span></dd></div>
-        <div><dt>User</dt><dd><a href="/admin/users/<%= order.user.id %>"><%= order.user.name %></a> · <%= order.user.email %></dd></div>
-        <div><dt>Current plan</dt><dd><code><%= order.user.plan %></code></dd></div>
+        <div><dt>Subscriber</dt><dd><a href="/admin/users/<%= order.user.id %>" data-modal><%= order.user.name %></a><br><small class="muted"><%= order.user.email %></small></dd></div>
+        <div><dt>Current plan</dt><dd><%= order.user.plan %></dd></div>
+        <div><dt>Reference</dt><dd><% if (order.paymentReference) { %><code><%= order.paymentReference %></code><% } else { %>—<% } %></dd></div>
         <div><dt>Created</dt><dd><%= formatDate(order.createdAt) %></dd></div>
-        <% if (order.paidAt) { %><div><dt>Paid at</dt><dd><%= formatDate(order.paidAt) %></dd></div><% } %>
-        <% if (order.paymentReference) { %><div><dt>Reference</dt><dd><code><%= order.paymentReference %></code></dd></div><% } %>
-        <% if (order.adminNote) { %><div><dt>Admin note</dt><dd><%= order.adminNote %></dd></div><% } %>
+        <% if (order.paidAt) { %><div><dt>Paid</dt><dd><%= formatDate(order.paidAt) %></dd></div><% } %>
+        <% if (order.reviewedBy) { %><div><dt>Reviewed by</dt><dd><%= order.reviewedBy.name %></dd></div><% } %>
         <% if (order.autoVerifyNote) { %><div><dt>Auto verify</dt><dd><%= order.autoVerifyNote %></dd></div><% } %>
-        <% if (order.reviewedBy) { %>
-          <div><dt>Reviewed by</dt><dd><%= order.reviewedBy.name %> · <%= order.reviewedBy.email %></dd></div>
-        <% } %>
+        <% if (order.adminNote) { %><div><dt>Admin note</dt><dd><%= order.adminNote %></dd></div><% } %>
       </dl>
-      <p style="margin-top:1rem"><a href="/admin/payments" class="btn btn-sm btn-outline">Back to queue</a></p>
     </div>
   </div>
 
   <div class="panel">
-    <div class="panel-head"><h2>Payment method</h2></div>
+    <div class="panel-head"><h2>Paid with</h2></div>
     <div class="panel-body">
       <% if (order.method) { %>
-        <p><strong><%= order.method.label %></strong> <span class="muted">(<%= order.method.code %>)</span></p>
-        <p style="margin:0.35rem 0">
-          <span class="badge badge-<%= order.method.verificationMode === 'AUTO' ? 'ok' : 'muted' %>">
-            <%= order.method.verificationMode === 'AUTO' ? 'Auto verify' : 'Manual review' %>
-          </span>
+        <p style="margin-bottom:.5rem"><strong><%= order.method.label %></strong>
+          <span class="badge badge-<%= order.method.verificationMode === 'AUTO' ? 'ok' : 'muted' %>"><%= order.method.verificationMode === 'AUTO' ? 'Auto verify' : 'Manual review' %></span>
         </p>
         <% if (order.method.accountName || order.method.accountNumber) { %>
-          <dl class="meta-list" style="margin:0.75rem 0">
-            <% if (order.method.accountName) { %><div><dt>Name</dt><dd><%= order.method.accountName %></dd></div><% } %>
+          <dl class="meta-list" style="margin:.5rem 0">
+            <% if (order.method.accountName) { %><div><dt>Account name</dt><dd><%= order.method.accountName %></dd></div><% } %>
             <% if (order.method.accountNumber) { %><div><dt>Account / phone</dt><dd><code><%= order.method.accountNumber %></code></dd></div><% } %>
           </dl>
         <% } %>
-        <p style="color:var(--text-2);white-space:pre-wrap"><%= order.method.instructions %></p>
-        <% if (order.method.qrImageUrl) { %>
-          <img src="<%= order.method.qrImageUrl %>" alt="Payment QR" style="max-width:180px;margin-top:0.75rem;border-radius:12px;border:1px solid var(--border)">
-        <% } %>
+        <% if (order.method.instructions) { %><p class="muted" style="white-space:pre-wrap"><%= order.method.instructions %></p><% } %>
       <% } else { %>
-        <p class="muted">Payment method was removed.</p>
+        <p class="muted">This payment method was removed.</p>
       <% } %>
     </div>
   </div>
 </div>
-
-<% if (order.status !== 'PAID' && order.status !== 'CANCELLED' && order.status !== 'REJECTED') { %>
-  <div class="split-grid">
-    <div class="panel">
-      <div class="panel-head"><h2>Confirm payment</h2></div>
-      <div class="panel-body">
-        <p class="muted">This will apply the <%= order.kind === 'PLAN' ? 'plan change' : 'credit pack' %> to the subscriber's account.</p>
-        <form method="POST" action="/admin/payments/<%= order.id %>/confirm" data-confirm="Mark this payment as paid and apply the purchase?">
-          <button class="btn" type="submit">Confirm &amp; apply</button>
-        </form>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h2>Reject payment</h2></div>
-      <div class="panel-body">
-        <form method="POST" action="/admin/payments/<%= order.id %>/reject">
-          <div class="form-group">
-            <label>Note to subscriber</label>
-            <textarea class="input" name="note" rows="3" placeholder="Reference did not match amount, wrong account, etc."></textarea>
-          </div>
-          <button class="btn btn-danger" type="submit" data-confirm="Reject this payment?">Reject payment</button>
-        </form>
-      </div>
-    </div>
-  </div>
-<% } %>
 
 <%- include('../../partials/app-shell-end') %>

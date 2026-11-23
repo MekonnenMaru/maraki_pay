@@ -92,12 +92,12 @@
                   <br><small class="muted"><code><%= v.requestId.slice(0, 8) %>…</code></small>
                 </td>
                 <% if (showLogUserCol) { %>
-                  <td><a href="/admin/users/<%= v.user.id %>"><%= v.user.name %></a></td>
+                  <td><a href="/admin/users/<%= v.user.id %>" data-modal><%= v.user.name %></a></td>
                 <% } %>
                 <td><%= v.provider.name %></td>
-                <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= v.status %></span></td>
+                <td><span class="badge badge-<%= badgeClass(v.status) %>"><%= humanize(v.status) %></span></td>
                 <td><%= v.amount != null ? v.amount + ' ' + v.currency : '—' %></td>
-                <td><%= formatDate(v.createdAt) %></td>
+                <td class="cell-time" title="<%= formatDate(v.createdAt) %>"><%= v.createdAt ? timeAgo(v.createdAt) : '—' %></td>
                 <td>
                   <button
                     type="button"
@@ -114,12 +114,9 @@
       </div>
       <% } %>
     </div>
-    <% if (logPagination && logPagination.pages > 1) { %>
-      <div class="usage-tab-pagination">
-        <% const pagination = logPagination; %>
-        <%- include('pagination') %>
-      </div>
-    <% } %>
+    <div class="usage-tab-pagination">
+      <%- include('pagination', { pagination: logPagination, paginationExtra: { tab: 'requests' } }) %>
+    </div>
   </div>
 
   <div class="tab-panel <%= activeUsageTab === 'providers' ? 'active' : '' %>" data-tab-panel="providers">
@@ -128,7 +125,7 @@
         <div class="empty"><p>No usage recorded yet.</p></div>
       <% } else { %>
       <div class="table-scroll">
-        <table class="data-table">
+        <table class="data-table" data-paginate="10">
           <thead><tr><th>Provider</th><th>Requests</th></tr></thead>
           <tbody>
             <% analytics.byProvider.forEach(function (row) { %>
@@ -148,7 +145,7 @@
           <div class="empty"><p>No usage recorded yet.</p></div>
         <% } else { %>
         <div class="table-scroll">
-          <table class="data-table">
+          <table class="data-table" data-paginate="10">
             <thead><tr><th>User</th><th>Requests</th></tr></thead>
             <tbody>
               <% analytics.byUser.forEach(function (row) { %>
@@ -167,7 +164,7 @@
           <div class="empty"><p>No usage recorded yet.</p></div>
         <% } else { %>
         <div class="table-scroll">
-          <table class="data-table">
+          <table class="data-table" data-paginate="10">
             <thead><tr><th>Endpoint</th><th>Requests</th></tr></thead>
             <tbody>
               <% analytics.byEndpoint.forEach(function (row) { %>

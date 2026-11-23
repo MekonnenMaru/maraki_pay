@@ -184,20 +184,35 @@
     document.getElementById(id)?.classList.remove('open');
   }
 
-  document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      closeModal(btn.getAttribute('data-close-modal'));
-    });
+  // Delegated so buttons inside modal-loaded content work too.
+  document.addEventListener('click', function (e) {
+    const closer = e.target.closest('[data-close-modal]');
+    if (closer) {
+      const id = closer.getAttribute('data-close-modal');
+      if (id === 'remoteModal') closeRemoteModal();
+      else closeModal(id);
+      return;
+    }
+    if (e.target.classList && e.target.classList.contains('modal-bg')) {
+      if (e.target.id === 'remoteModal') closeRemoteModal();
+      else if (e.target.id === 'confirmDialog') resolveConfirm(false);
+      else e.target.classList.remove('open');
+    }
   });
 
-  document.querySelectorAll('.modal-bg').forEach(function (bg) {
-    bg.addEventListener('click', function (e) {
-      if (e.target === bg) bg.classList.remove('open');
-    });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    const top = Array.prototype.slice.call(document.querySelectorAll('.modal-bg.open')).pop();
+    if (!top) return;
+    if (top.id === 'remoteModal') closeRemoteModal();
+    else if (top.id === 'confirmDialog') resolveConfirm(false);
+    else top.classList.remove('open');
   });
 
-  document.querySelectorAll('[data-open-modal]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
+  document.addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-open-modal]');
+    if (!btn) return;
+    (function () {
       const modalId = btn.getAttribute('data-open-modal');
       const mode = btn.getAttribute('data-mode') || '';
 
@@ -425,7 +440,287 @@
       }
 
       openModal(modalId);
+    })();
+  });
+
+  /* ── Client-side pagination: add data-paginate="10" to a <table> or a list ── */
+  function paginateItems(el) {
+    if (el.tagName === 'TABLE') return el.tBodies[0] ? Array.prototype.slice.call(el.tBodies[0].rows) : [];
+    return Array.prototype.slice.call(el.children);
+  }
+
+  function pageNumbers(page, pages) {
+    const out = [];
+    for (let n = 1; n <= pages; n += 1) {
+      if (n === 1 || n === pages || Math.abs(n - page) <= 1) out.push(n);
+      else if (out[out.length - 1] !== '…') out.push('…');
+    }
+    return out;
+  }
+
+  function renderClientPage(el) {
+    const per = parseInt(el.getAttribute('data-paginate'), 10) || 10;
+    const all = paginateItems(el);
+    const visible = all.filter(function (row) { return row.dataset.filteredOut !== '1'; });
+    const pages = Math.max(1, Math.ceil(visible.length / per));
+    const page = Math.min(pages, Math.max(1, parseInt(el.dataset.page || '1', 10) || 1));
+    el.dataset.page = String(page);
+    const start = (page - 1) * per;
+    all.forEach(function (row) { row.hidden = true; });
+    visible.slice(start, start + per).forEach(function (row) { row.hidden = false; });
+
+    const anchor = el.closest('.table-scroll') || el;
+    let nav = anchor.nextElementSibling;
+    if (!nav || !nav.classList.contains('client-pagination')) {
+      nav = document.createElement('nav');
+      nav.className = 'pagination client-pagination';
+      nav.setAttribute('aria-label', 'Pagination');
+      anchor.parentNode.insertBefore(nav, anchor.nextSibling);
+    }
+    if (visible.length <= per) {
+      nav.hidden = true;
+      return;
+    }
+    nav.hidden = false;
+    const to = Math.min(visible.length, start + per);
+    let html = '<span class="pagination-meta">Showing <strong>' + (start + 1) + '–' + to + '</strong> of <strong>' +
+      visible.length + '</strong></span><div class="pagination-pages">';
+    html += '<button type="button" class="page-btn" data-page-to="' + (page - 1) + '"' + (page === 1 ? ' disabled' : '') + ' aria-label="Previous page">‹</button>';
+    pageNumbers(page, pages).forEach(function (n) {
+      if (n === '…') html += '<span class="page-gap">…</span>';
+      else if (n === page) html += '<span class="page-btn is-current" aria-current="page">' + n + '</span>';
+      else html += '<button type="button" class="page-btn" data-page-to="' + n + '">' + n + '</button>';
     });
+    html += '<button type="button" class="page-btn" data-page-to="' + (page + 1) + '"' + (page === pages ? ' disabled' : '') + ' aria-label="Next page">›</button></div>';
+    nav.innerHTML = html;
+    nav._paginateTarget = el;
+  }
+
+  function initClientPagination(root) {
+    (root || document).querySelectorAll('[data-paginate]').forEach(function (el) {
+      if (!el.dataset.page) el.dataset.page = '1';
+      renderClientPage(el);
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('.client-pagination [data-page-to]');
+    if (!btn || btn.disabled) return;
+    const nav = btn.closest('.client-pagination');
+    const el = nav && nav._paginateTarget;
+    if (!el) return;
+    el.dataset.page = btn.getAttribute('data-page-to');
+    renderClientPage(el);
+  });
+
+  initClientPagination(document);
+
+  /* ── Styled confirm dialog (replaces window.confirm) ── */
+  const confirmDialog = document.getElementById('confirmDialog');
+  let confirmResolver = null;
+
+  function askConfirm(message, opts) {
+    opts = opts || {};
+    if (!confirmDialog) return Promise.resolve(window.confirm(message));
+    document.getElementById('confirmDialogTitle').textContent = opts.title || 'Are you sure?';
+    document.getElementById('confirmDialogMessage').textContent = message;
+    const ok = document.getElementById('confirmDialogOk');
+    ok.textContent = opts.okLabel || 'Confirm';
+    ok.className = opts.danger ? 'btn btn-danger' : 'btn';
+    confirmDialog.classList.add('open');
+    setTimeout(function () { ok.focus(); }, 30);
+    return new Promise(function (resolve) { confirmResolver = resolve; });
+  }
+
+  function resolveConfirm(value) {
+    confirmDialog?.classList.remove('open');
+    if (confirmResolver) {
+      const r = confirmResolver;
+      confirmResolver = null;
+      r(value);
+    }
+  }
+
+  document.getElementById('confirmDialogOk')?.addEventListener('click', function () { resolveConfirm(true); });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-confirm-cancel]')) resolveConfirm(false);
+  });
+
+  function looksDangerous(text) {
+    return /delete|remove|reject|disable|suspend|revoke|lock|cancel/i.test(text || '');
+  }
+
+  /* ── Remote modal: open any app page inside a modal ── */
+  const remoteModal = document.getElementById('remoteModal');
+  const remoteBody = document.getElementById('remoteModalBody');
+  const remoteTitle = document.getElementById('remoteModalTitle');
+  const remoteSubtitle = document.getElementById('remoteModalSubtitle');
+  const remoteFull = document.getElementById('remoteModalFull');
+  const remoteBack = document.getElementById('remoteModalBack');
+  let remoteHistory = [];
+  let remoteCurrentUrl = null;
+  let remoteDirty = false;
+  let remoteLastFocus = null;
+
+  function samePath(a, b) {
+    try {
+      return new URL(a, window.location.href).pathname === new URL(b, window.location.href).pathname;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function showRemoteHtml(html, url) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const page = doc.querySelector('.modal-page');
+    if (!page) return false;
+    remoteTitle.textContent = page.getAttribute('data-modal-title') || '';
+    const sub = page.getAttribute('data-modal-subtitle') || '';
+    remoteSubtitle.textContent = sub;
+    remoteSubtitle.hidden = !sub;
+    remoteBody.innerHTML = page.innerHTML;
+    initClientPagination(remoteBody);
+    remoteBody.scrollTop = 0;
+    // Clean the flash params out of the "open as page" link.
+    const clean = new URL(url, window.location.href);
+    clean.searchParams.delete('message');
+    clean.searchParams.delete('error');
+    remoteCurrentUrl = clean.pathname + clean.search;
+    remoteFull.href = remoteCurrentUrl;
+    remoteBack.hidden = remoteHistory.length === 0;
+    const firstField = remoteBody.querySelector('input:not([type=hidden]):not([readonly]), select, textarea');
+    if (firstField && remoteBody.querySelector('form[method="POST" i] input')) {
+      // Only autofocus on edit-style pages (forms near the top).
+      if (firstField.getBoundingClientRect().top - remoteBody.getBoundingClientRect().top < 200) firstField.focus();
+    }
+    return true;
+  }
+
+  function loadRemote(url, init) {
+    remoteBody.setAttribute('aria-busy', 'true');
+    remoteBody.classList.add('is-loading');
+    const opts = Object.assign({ credentials: 'same-origin', redirect: 'follow' }, init || {});
+    opts.headers = Object.assign({ 'X-Modal': '1', 'X-Requested-With': 'XMLHttpRequest' }, opts.headers || {});
+    return fetch(url, opts)
+      .then(function (res) {
+        return res.text().then(function (html) { return { res: res, html: html }; });
+      })
+      .then(function (out) {
+        // A redirect back to the page underneath: close and show it fresh (with its flash message).
+        if (opts.method && opts.method !== 'GET' && samePath(out.res.url, window.location.href)) {
+          window.location.href = out.res.url;
+          return;
+        }
+        if (!showRemoteHtml(out.html, out.res.url)) {
+          window.location.href = out.res.url;
+        }
+      })
+      .catch(function () {
+        remoteBody.innerHTML = '<div class="empty"><p>Could not load this page.</p><a class="btn btn-sm btn-outline" href="' + url + '">Open as page</a></div>';
+      })
+      .finally(function () {
+        remoteBody.removeAttribute('aria-busy');
+        remoteBody.classList.remove('is-loading');
+      });
+  }
+
+  function openRemoteModal(url, title) {
+    if (!remoteModal) {
+      window.location.href = url;
+      return;
+    }
+    if (!remoteModal.classList.contains('open')) {
+      remoteHistory = [];
+      remoteDirty = false;
+      remoteLastFocus = document.activeElement;
+      remoteBody.innerHTML = '<div class="remote-modal-skeleton"><span></span><span></span><span></span></div>';
+      remoteTitle.textContent = title || 'Loading…';
+      remoteSubtitle.hidden = true;
+      remoteModal.classList.add('open');
+      remoteModal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+    } else if (remoteCurrentUrl) {
+      remoteHistory.push(remoteCurrentUrl);
+    }
+    return loadRemote(url);
+  }
+
+  function closeRemoteModal() {
+    if (!remoteModal) return;
+    remoteModal.classList.remove('open');
+    remoteModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+    remoteCurrentUrl = null;
+    if (remoteDirty) {
+      // Something changed inside the modal: refresh the list underneath (without old flash params).
+      const url = new URL(window.location.href);
+      url.searchParams.delete('message');
+      url.searchParams.delete('error');
+      window.location.href = url.pathname + url.search;
+      return;
+    }
+    if (remoteLastFocus && remoteLastFocus.focus) remoteLastFocus.focus();
+  }
+
+  remoteBack?.addEventListener('click', function () {
+    const prev = remoteHistory.pop();
+    if (prev) loadRemote(prev);
+  });
+
+  document.addEventListener('click', function (e) {
+    const link = e.target.closest('a[data-modal]');
+    if (!link) return;
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    openRemoteModal(link.getAttribute('href'), link.getAttribute('data-modal-title') || link.textContent.trim());
+  });
+
+  // One submit handler for the whole app: styled confirms, then modal forms post in the background.
+  document.addEventListener('submit', function (e) {
+    const form = e.target;
+    const submitter = e.submitter || null;
+    const message =
+      (submitter && submitter.getAttribute('data-confirm')) || form.getAttribute('data-confirm');
+
+    if (message && form.dataset.confirmed !== '1') {
+      e.preventDefault();
+      askConfirm(message, {
+        danger: looksDangerous(message) || (submitter && /danger/.test(submitter.className)),
+        okLabel: submitter ? submitter.textContent.trim() : 'Confirm',
+      }).then(function (ok) {
+        if (!ok) return;
+        form.dataset.confirmed = '1';
+        if (form.requestSubmit) form.requestSubmit(submitter || undefined);
+        else form.submit();
+        delete form.dataset.confirmed;
+      });
+      return;
+    }
+
+    const inRemote = remoteModal && remoteModal.classList.contains('open') &&
+      (remoteModal.contains(form) || form.closest('#confirmActionModal'));
+    const method = (form.getAttribute('method') || 'GET').toUpperCase();
+    if (!inRemote || method !== 'POST' || form.hasAttribute('data-no-modal')) return;
+
+    e.preventDefault();
+    // A confirm-modal action that would land on some other list page (e.g. delete → logs):
+    // send it back to the page underneath instead, so the modal closes onto fresh data.
+    const backInput = form.querySelector('input[name="back"]');
+    if (form.closest('#confirmActionModal') && backInput && !backInput.disabled && backInput.value &&
+        remoteCurrentUrl && !samePath(backInput.value, remoteCurrentUrl)) {
+      const here = new URL(window.location.href);
+      here.searchParams.delete('message');
+      here.searchParams.delete('error');
+      backInput.value = here.pathname + here.search;
+    }
+    const data = submitter ? new FormData(form, submitter) : new FormData(form);
+    const multipart = (form.getAttribute('enctype') || '').indexOf('multipart') === 0;
+    const body = multipart ? data : new URLSearchParams(data);
+    form.querySelectorAll('button[type="submit"], button:not([type])').forEach(function (b) { b.disabled = true; });
+    closeModal('confirmActionModal');
+    remoteDirty = true;
+    if (remoteCurrentUrl) remoteHistory = [];
+    loadRemote(form.action, { method: 'POST', body: body });
   });
 
   // Table filters
@@ -440,8 +735,14 @@
     keysTable.querySelectorAll('tbody tr').forEach(function (row) {
       const name = row.dataset.name || '';
       const rowStatus = row.dataset.status || '';
-      row.style.display = (!q || name.includes(q)) && (status === 'all' || rowStatus === status) ? '' : 'none';
+      const match = (!q || name.includes(q)) && (status === 'all' || rowStatus === status);
+      row.dataset.filteredOut = match ? '' : '1';
+      if (!keysTable.hasAttribute('data-paginate')) row.style.display = match ? '' : 'none';
     });
+    if (keysTable.hasAttribute('data-paginate')) {
+      keysTable.dataset.page = '1';
+      renderClientPage(keysTable);
+    }
   }
 
   searchInput?.addEventListener('input', filterKeys);
@@ -490,14 +791,6 @@
   } else if (tabBtns.length) {
     activateTab(tabBtns[0].dataset.tab);
   }
-
-  document.querySelectorAll('form[data-confirm]').forEach(function (form) {
-    form.addEventListener('submit', function (event) {
-      if (!window.confirm(form.getAttribute('data-confirm'))) {
-        event.preventDefault();
-      }
-    });
-  });
 
   document.querySelectorAll('form[data-submit-once]').forEach(function (form) {
     form.addEventListener('submit', function () {
@@ -856,6 +1149,7 @@
             backgroundColor: isBar ? solid : (ds.fill === false ? color : color + '33'),
             borderWidth: isBar ? 0 : 2,
             borderRadius: isBar ? 4 : 0,
+            maxBarThickness: isBar ? 28 : undefined,
             tension: 0.3,
             fill: ds.fill !== false && !isBar,
             pointRadius: isBar ? 0 : 2,
@@ -875,32 +1169,32 @@
     });
   }
 
+  function shortDayLabels(labels) {
+    return (labels || []).map(function (key) {
+      var d = new Date(key + 'T00:00:00');
+      return isNaN(d.getTime()) ? key : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    });
+  }
+
+  function cssVar(name, fallback) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  }
+
+  /** Dashboards. One stacked bar per day: passed vs failed. */
+  function outcomeChart(canvasId, data) {
+    var datasets = [
+      { label: 'Passed', data: data.verified || [] },
+      { label: 'Failed', data: data.failed || [], color: cssVar('--danger', '#dc2626') },
+    ];
+    if (data.other && data.other.some(function (n) { return n > 0; })) {
+      datasets.push({ label: 'Pending / duplicate', data: data.other, color: cssVar('--muted', '#94a3b8') });
+    }
+    makeChart(canvasId, { type: 'bar', stacked: true, labels: shortDayLabels(data.labels), datasets: datasets });
+  }
+
   const adminCharts = readJson('adminChartData');
   if (adminCharts) {
-    makeChart('chartVerifications', {
-      labels: adminCharts.labels,
-      datasets: [{ label: 'Verifications', data: adminCharts.verifications }],
-    });
-    makeChart('chartOutcome', {
-      labels: adminCharts.labels,
-      datasets: [
-        { label: 'Verified', data: adminCharts.verified },
-        { label: 'Failed', data: adminCharts.failed, color: '#dc2626' },
-      ],
-    });
-    makeChart('chartUsage', {
-      labels: adminCharts.labels,
-      datasets: [{ label: 'API requests', data: adminCharts.usage }],
-    });
-    makeChart('chartCredits', {
-      labels: adminCharts.labels,
-      datasets: [{ label: 'Credits used', data: adminCharts.credits }],
-    });
-    makeChart('chartProviders', {
-      type: 'bar',
-      labels: (adminCharts.providers || []).map(function (p) { return p.name; }),
-      datasets: [{ label: 'Verifications', data: (adminCharts.providers || []).map(function (p) { return p.count; }), fill: false }],
-    });
+    outcomeChart('chartOutcome', adminCharts);
   }
 
   const usageCharts = readJson('usageChartData');
@@ -918,14 +1212,7 @@
 
   const subscriberCharts = readJson('subscriberChartData');
   if (subscriberCharts) {
-    makeChart('chartSubscriberVerifications', {
-      labels: subscriberCharts.labels,
-      datasets: [{ label: 'Verifications', data: subscriberCharts.verifications }],
-    });
-    makeChart('chartSubscriberUsage', {
-      labels: subscriberCharts.labels,
-      datasets: [{ label: 'API requests', data: subscriberCharts.requests }],
-    });
+    outcomeChart('chartSubscriberVerifications', subscriberCharts);
   }
 
   document.querySelectorAll('pre.landing-code, pre.code').forEach(function (pre) {

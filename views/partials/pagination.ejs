@@ -1,15 +1,44 @@
-<% if (typeof pagination !== 'undefined' && pagination && pagination.pages > 1) { %>
-  <nav class="pagination">
-    <% if (pagination.page > 1) { %>
-      <a class="btn btn-sm btn-outline" href="<%= qs(typeof filters !== 'undefined' ? filters : {}, { page: pagination.page - 1 }) %>">Previous</a>
-    <% } else { %>
-      <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Previous</span>
-    <% } %>
-    <span class="pagination-meta">Page <%= pagination.page %> of <%= pagination.pages %> · <%= formatNumber(pagination.total) %> records</span>
-    <% if (pagination.page < pagination.pages) { %>
-      <a class="btn btn-sm btn-outline" href="<%= qs(typeof filters !== 'undefined' ? filters : {}, { page: pagination.page + 1 }) %>">Next</a>
-    <% } else { %>
-      <span class="btn btn-sm btn-outline" style="opacity:.5;pointer-events:none">Next</span>
+<%#
+  Server-side pagination for a list.
+  Locals: pagination { page, pages, total, limit }, optional filters (current query),
+  optional paginationExtra (merged into every link, e.g. { tab: 'credits' }).
+  Inside the page-in-a-modal, links reload the modal instead of the page.
+%>
+<% if (typeof pagination !== 'undefined' && pagination && pagination.total > 0) {
+  const pgBase = Object.assign({}, typeof filters !== 'undefined' && filters ? filters : {}, typeof paginationExtra !== 'undefined' && paginationExtra ? paginationExtra : {});
+  delete pgBase.message; delete pgBase.error;
+  const pgHref = function (n) { return qs(pgBase, { page: n }); };
+  const pgModal = typeof isModal !== 'undefined' && isModal;
+  const pgFrom = (pagination.page - 1) * pagination.limit + 1;
+  const pgTo = Math.min(pagination.total, pagination.page * pagination.limit);
+  const pgNums = [];
+  for (let n = 1; n <= pagination.pages; n += 1) {
+    if (n === 1 || n === pagination.pages || Math.abs(n - pagination.page) <= 1) pgNums.push(n);
+    else if (pgNums[pgNums.length - 1] !== '…') pgNums.push('…');
+  }
+%>
+  <nav class="pagination" aria-label="Pagination">
+    <span class="pagination-meta">
+      <% if (pagination.pages > 1) { %>Showing <strong><%= formatNumber(pgFrom) %>–<%= formatNumber(pgTo) %></strong> of <% } %><strong><%= formatNumber(pagination.total) %></strong> <%= pagination.total === 1 ? 'record' : 'records' %>
+    </span>
+    <% if (pagination.pages > 1) { %>
+    <div class="pagination-pages">
+      <% if (pagination.page > 1) { %>
+        <a class="page-btn" href="<%= pgHref(pagination.page - 1) %>"<%= pgModal ? ' data-modal' : '' %> aria-label="Previous page">‹</a>
+      <% } else { %>
+        <span class="page-btn is-disabled" aria-hidden="true">‹</span>
+      <% } %>
+      <% pgNums.forEach(function (n) { %>
+        <% if (n === '…') { %><span class="page-gap">…</span>
+        <% } else if (n === pagination.page) { %><span class="page-btn is-current" aria-current="page"><%= n %></span>
+        <% } else { %><a class="page-btn" href="<%= pgHref(n) %>"<%= pgModal ? ' data-modal' : '' %>><%= n %></a><% } %>
+      <% }); %>
+      <% if (pagination.page < pagination.pages) { %>
+        <a class="page-btn" href="<%= pgHref(pagination.page + 1) %>"<%= pgModal ? ' data-modal' : '' %> aria-label="Next page">›</a>
+      <% } else { %>
+        <span class="page-btn is-disabled" aria-hidden="true">›</span>
+      <% } %>
+    </div>
     <% } %>
   </nav>
 <% } %>

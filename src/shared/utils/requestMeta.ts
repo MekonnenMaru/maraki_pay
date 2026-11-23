@@ -36,9 +36,12 @@ export function daysAgo(days: number) {
   return date;
 }
 
-/** Dates. `YYYY-MM-DD` for charts. */
+/** Dates. Local `YYYY-MM-DD` for charts (matches startOfDay / lastNDays). */
 export function dateKey(date: Date) {
-  return date.toISOString().slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 /** Dates. Date keys for the last N days, oldest first. */

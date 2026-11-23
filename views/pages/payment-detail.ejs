@@ -1,64 +1,79 @@
 <%- include('../partials/app-shell-start') %>
+<%
+  const statusTone = order.status === 'PAID' ? 'ok' : order.status === 'SUBMITTED' ? 'warn' : (order.status === 'REJECTED' || order.status === 'CANCELLED') ? 'off' : 'muted';
+  const canSubmit = order.status === 'AWAITING_PAYMENT' || order.status === 'SUBMITTED';
+  const isAuto = order.method && order.method.verificationMode === 'AUTO';
+%>
 
+<div class="toolbar page-only">
+  <a href="/subscription?tab=payments" class="btn btn-sm btn-outline">← All payments</a>
+</div>
+
+<section class="entity-head">
+  <div class="entity-main">
+    <h2><%= formatNumber(order.amountEtb) %> ETB <span class="badge badge-<%= statusTone %>"><%= humanize(order.status) %></span></h2>
+    <p class="entity-sub"><%= order.label %> · created <%= timeAgo(order.createdAt) %></p>
+  </div>
+</section>
+
+<% if (order.adminNote && order.status === 'REJECTED') { %>
+  <div class="alert alert-err">Rejected: <%= order.adminNote %></div>
+<% } %>
+
+<% if (canSubmit) { %>
 <div class="split-grid">
   <div class="panel">
-    <div class="panel-head"><h2>Order</h2></div>
-    <div class="panel-body">
-      <dl class="meta-list">
-        <div><dt>Item</dt><dd><%= order.label %></dd></div>
-        <div><dt>Type</dt><dd><%= order.kind.replace('_', ' ') %></dd></div>
-        <div><dt>Amount</dt><dd><strong><%= order.amountEtb.toLocaleString() %> ETB</strong></dd></div>
-        <div><dt>Status</dt><dd><span class="badge badge-<%= order.status === 'PAID' ? 'ok' : (order.status === 'SUBMITTED' ? 'warn' : (order.status === 'REJECTED' || order.status === 'CANCELLED' ? 'off' : 'muted')) %>"><%= order.status.replace(/_/g, ' ') %></span></dd></div>
-        <div><dt>Created</dt><dd><%= formatDate(order.createdAt) %></dd></div>
-        <% if (order.paidAt) { %><div><dt>Paid at</dt><dd><%= formatDate(order.paidAt) %></dd></div><% } %>
-        <% if (order.paymentReference) { %><div><dt>Your reference</dt><dd><code><%= order.paymentReference %></code></dd></div><% } %>
-        <% if (order.adminNote) { %><div><dt>Note</dt><dd><%= order.adminNote %></dd></div><% } %>
-        <% if (order.autoVerifyNote) { %><div><dt>Auto verify</dt><dd><%= order.autoVerifyNote %></dd></div><% } %>
-      </dl>
-      <p style="margin-top:1rem"><a href="/subscription?tab=payments" class="btn btn-sm btn-outline">All payments</a></p>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="panel-head"><h2>How to pay</h2></div>
+    <div class="panel-head"><h2>1 · Pay <%= formatNumber(order.amountEtb) %> ETB</h2></div>
     <div class="panel-body">
       <% if (order.method) { %>
-        <p><strong><%= order.method.label %></strong></p>
+        <p style="margin-bottom:.5rem"><strong><%= order.method.label %></strong></p>
         <% if (order.method.accountName || order.method.accountNumber) { %>
-          <dl class="meta-list" style="margin:0.75rem 0">
-            <% if (order.method.accountName) { %><div><dt>Name</dt><dd><%= order.method.accountName %></dd></div><% } %>
+          <dl class="meta-list" style="margin:.5rem 0">
+            <% if (order.method.accountName) { %><div><dt>Account name</dt><dd><%= order.method.accountName %></dd></div><% } %>
             <% if (order.method.accountNumber) { %><div><dt>Account / phone</dt><dd><code><%= order.method.accountNumber %></code></dd></div><% } %>
           </dl>
         <% } %>
-        <p style="color:var(--text-2);white-space:pre-wrap"><%= order.method.instructions %></p>
+        <% if (order.method.instructions) { %><p class="muted" style="white-space:pre-wrap"><%= order.method.instructions %></p><% } %>
         <% if (order.method.qrImageUrl) { %>
-          <img src="<%= order.method.qrImageUrl %>" alt="Payment QR" style="max-width:180px;margin-top:0.75rem;border-radius:12px;border:1px solid var(--border)">
+          <img src="<%= order.method.qrImageUrl %>" alt="Payment QR code" style="max-width:160px;margin-top:.75rem;border-radius:12px;border:1px solid var(--border)">
         <% } %>
       <% } else { %>
-        <p class="muted">Payment method was removed. Contact support with your order id.</p>
+        <p class="muted">This payment method was removed. Contact support with your order id.</p>
       <% } %>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>2 · Send us the reference</h2></div>
+    <div class="panel-body">
+      <form method="POST" action="/payments/<%= order.id %>/submit" data-submit-once>
+        <div class="form-group">
+          <label for="payReference">Transaction / FT reference</label>
+          <input class="input" id="payReference" name="reference" placeholder="e.g. FT25123ABC45" value="<%= order.paymentReference || '' %>" required>
+          <p class="form-hint"><%= isAuto ? 'We check it automatically against ' + order.method.label + '.' : 'Our team reviews it, usually within a few hours.' %></p>
+        </div>
+        <button class="btn" type="submit" data-submitting-text="<%= isAuto ? 'Verifying…' : 'Submitting…' %>"><%= isAuto ? 'Verify & pay' : 'Submit for review' %></button>
+      </form>
+      <form method="POST" action="/payments/<%= order.id %>/cancel" style="margin-top:1rem" data-confirm="Cancel this payment order?">
+        <button class="btn btn-sm btn-ghost-danger" type="submit">Cancel order</button>
+      </form>
     </div>
   </div>
 </div>
-
-<% if (order.status === 'AWAITING_PAYMENT' || order.status === 'SUBMITTED') { %>
-  <div class="panel">
-    <div class="panel-head"><h2>Submit payment reference</h2></div>
-    <div class="panel-body">
-      <form method="POST" action="/payments/<%= order.id %>/submit" class="inline-form" data-submit-once style="flex-wrap:wrap;gap:0.65rem">
-        <input class="input" name="reference" placeholder="Transaction / FT reference" value="<%= order.paymentReference || '' %>" required style="min-width:240px;flex:1">
-        <button class="btn" type="submit" data-submitting-text="<%= order.method && order.method.verificationMode === 'AUTO' ? 'Verifying…' : 'Submitting…' %>">
-          <%= order.method && order.method.verificationMode === 'AUTO' ? 'Verify & pay' : 'Submit for review' %>
-        </button>
-      </form>
-      <% if (order.method && order.method.verificationMode === 'AUTO') { %>
-        <p class="muted" style="margin-top:0.65rem;font-size:0.85rem">We will verify your reference automatically against <%= order.method.label %>.</p>
-      <% } %>
-      <form method="POST" action="/payments/<%= order.id %>/cancel" style="margin-top:0.85rem" data-confirm="Cancel this payment?">
-        <button class="btn btn-sm btn-outline" type="submit">Cancel order</button>
-      </form>
-    </div>
-  </div>
 <% } %>
+
+<div class="panel">
+  <div class="panel-head"><h2>Order details</h2></div>
+  <div class="panel-body">
+    <dl class="meta-list">
+      <div><dt>Item</dt><dd><%= order.label %></dd></div>
+      <div><dt>Type</dt><dd><%= order.kind === 'PLAN' ? 'Plan' : 'Credit pack' %></dd></div>
+      <div><dt>Created</dt><dd><%= formatDate(order.createdAt) %></dd></div>
+      <% if (order.paidAt) { %><div><dt>Paid</dt><dd><%= formatDate(order.paidAt) %></dd></div><% } %>
+      <% if (order.paymentReference) { %><div><dt>Your reference</dt><dd><code><%= order.paymentReference %></code></dd></div><% } %>
+      <% if (order.autoVerifyNote) { %><div><dt>Auto verify</dt><dd><%= order.autoVerifyNote %></dd></div><% } %>
+      <% if (order.adminNote && order.status !== 'REJECTED') { %><div><dt>Note</dt><dd><%= order.adminNote %></dd></div><% } %>
+    </dl>
+  </div>
+</div>
 
 <%- include('../partials/app-shell-end') %>

@@ -26,16 +26,22 @@
     <% if (items.length === 0) { %><div class="empty"><p>No audit events.</p></div>
     <% } else { %>
     <div class="table-scroll"><table class="data-table">
-      <thead><tr><th>Actor</th><th>Action</th><th>Target</th><th>Description</th><th>IP</th><th>Date</th></tr></thead>
+      <thead><tr><th>Who</th><th>Action</th><th>Details</th><th>When</th></tr></thead>
       <tbody>
-        <% items.forEach(function (row) { %>
+        <% items.forEach(function (row) {
+          const tone = /DELETED|DISABLED|REJECTED|LOCKED|DEDUCTED/.test(row.action) ? 'off' : /CREATED|ENABLED|PAID|ADDED/.test(row.action) ? 'ok' : 'muted'; %>
           <tr>
-            <td><%= row.actor ? row.actor.name : 'System' %><% if (row.actor) { %><br><small><%= row.actor.email %></small><% } %></td>
-            <td><code><%= row.action %></code></td>
-            <td><%= row.targetType || '—' %><% if (row.targetId) { %><br><small><%= row.targetId.slice(0, 8) %>…</small><% } %></td>
-            <td><%= row.description || '—' %></td>
-            <td><%= row.ipAddress || '—' %></td>
-            <td><%= formatDate(row.createdAt) %></td>
+            <td>
+              <% if (row.actor) { %>
+                <div class="cell-user">
+                  <span class="feed-avatar"><%= (row.actor.name || row.actor.email).charAt(0).toUpperCase() %></span>
+                  <span><strong><%= row.actor.name %></strong><small><%= row.actor.email %></small></span>
+                </div>
+              <% } else { %><span class="muted">System</span><% } %>
+            </td>
+            <td><span class="badge badge-<%= tone %>"><%= humanize(row.action) %></span></td>
+            <td class="cell-clip" title="<%= row.description || '' %><%= row.targetId ? ' · ' + row.targetType + ' ' + row.targetId : '' %>"><%= row.description || '—' %></td>
+            <td class="cell-time" title="<%= formatDate(row.createdAt) %><%= row.ipAddress ? ' · IP ' + row.ipAddress : '' %>"><%= timeAgo(row.createdAt) %></td>
           </tr>
         <% }); %>
       </tbody>

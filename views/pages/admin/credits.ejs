@@ -34,18 +34,24 @@
     <% if (items.length === 0) { %><div class="empty"><p>No credit transactions.</p></div>
     <% } else { %>
     <div class="table-scroll"><table class="data-table">
-      <thead><tr><th>User</th><th>Type</th><th>Amount</th><th>Before</th><th>After</th><th>Description</th><th>Verification</th><th>Date</th></tr></thead>
+      <thead><tr><th>User</th><th>Type</th><th class="cell-num">Amount</th><th class="cell-num">Balance</th><th>Details</th><th>When</th></tr></thead>
       <tbody>
         <% items.forEach(function (row) { %>
           <tr>
-            <td><a href="/admin/users/<%= row.user.id %>"><%= row.user.name %></a><br><small><%= row.user.email %></small></td>
-            <td><span class="badge badge-<%= badgeClass(row.type) %>"><%= row.type %></span></td>
-            <td><strong><%= row.amount > 0 ? '+' : '' %><%= row.amount %></strong></td>
-            <td><%= row.balanceBefore %></td>
-            <td><%= row.balanceAfter %></td>
-            <td><%= row.description || '—' %></td>
-            <td><%= row.verification ? row.verification.reference : '—' %></td>
-            <td><%= formatDate(row.createdAt) %></td>
+            <td>
+              <div class="cell-user">
+                <span class="feed-avatar"><%= (row.user.name || row.user.email).charAt(0).toUpperCase() %></span>
+                <span><a href="/admin/users/<%= row.user.id %>" data-modal><%= row.user.name %></a><small><%= row.user.email %></small></span>
+              </div>
+            </td>
+            <td><span class="badge badge-<%= row.amount > 0 ? 'ok' : 'muted' %>"><%= humanize(row.type) %></span></td>
+            <td class="cell-num"><strong class="<%= row.amount > 0 ? 'trend-up' : '' %>"><%= row.amount > 0 ? '+' : '' %><%= formatNumber(row.amount) %></strong></td>
+            <td class="cell-num"><%= formatNumber(row.balanceAfter) %></td>
+            <td class="cell-clip" title="<%= row.description || '' %>">
+              <% if (row.verification) { %>Check <code><%= row.verification.reference %></code>
+              <% } else { %><%= row.description || '—' %><% } %>
+            </td>
+            <td class="cell-time" title="<%= formatDate(row.createdAt) %>"><%= timeAgo(row.createdAt) %></td>
           </tr>
         <% }); %>
       </tbody>

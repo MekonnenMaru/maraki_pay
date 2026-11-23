@@ -1,3 +1,6 @@
+<% if (typeof isModal !== 'undefined' && isModal) { %>
+</div>
+<% } else { %>
     </div>
   </div>
 </div>
@@ -66,7 +69,7 @@
 <% } %>
 
 <% if (typeof layoutRole !== 'undefined' && user) { %>
-<div class="modal-bg" id="confirmActionModal">
+<div class="modal-bg modal-top" id="confirmActionModal">
   <div class="modal-box">
     <div class="modal-head">
       <h3 id="confirmActionTitle">Confirm</h3>
@@ -84,9 +87,46 @@
 </div>
 <% } %>
 
+<%# Generic modal: any link with data-modal opens its page here (server renders it without the shell). %>
+<div class="modal-bg" id="remoteModal" aria-hidden="true">
+  <div class="modal-box modal-box-lg remote-modal" role="dialog" aria-modal="true" aria-labelledby="remoteModalTitle">
+    <div class="modal-head">
+      <div class="remote-modal-heading">
+        <h3 id="remoteModalTitle">Loading…</h3>
+        <p id="remoteModalSubtitle"></p>
+      </div>
+      <div class="remote-modal-tools">
+        <button type="button" class="modal-icon-btn" id="remoteModalBack" title="Back" aria-label="Back" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <a class="modal-icon-btn" id="remoteModalFull" href="#" title="Open as full page" aria-label="Open as full page">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/></svg>
+        </a>
+        <button type="button" class="modal-close" data-close-modal="remoteModal" aria-label="Close">&times;</button>
+      </div>
+    </div>
+    <div class="remote-modal-body" id="remoteModalBody"></div>
+  </div>
+</div>
+
+<div class="modal-bg modal-top" id="confirmDialog" aria-hidden="true">
+  <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmDialogTitle">
+    <div class="modal-head">
+      <h3 id="confirmDialogTitle">Are you sure?</h3>
+      <button type="button" class="modal-close" data-confirm-cancel aria-label="Close">&times;</button>
+    </div>
+    <p id="confirmDialogMessage"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="confirmDialogOk">Confirm</button>
+      <button type="button" class="btn btn-outline" data-confirm-cancel>Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack"></div>
 
 <script src="/js/chart.umd.min.js"></script>
 <script src="/js/app.js"></script>
 </body>
 </html>
+<% } %>

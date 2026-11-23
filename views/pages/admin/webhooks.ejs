@@ -18,10 +18,10 @@
             <td><%= row.eventType || '—' %></td>
             <td><span class="badge badge-<%= row.signatureValid ? 'ok' : 'off' %>"><%= row.signatureValid ? 'Valid' : 'Invalid' %></span></td>
             <td><span class="badge badge-<%= row.processed ? 'ok' : 'warn' %>"><%= row.processed ? 'Processed' : 'Pending' %></span></td>
-            <td><%= formatDate(row.receivedAt) %></td>
+            <td class="cell-time" title="<%= formatDate(row.receivedAt) %>"><%= row.receivedAt ? timeAgo(row.receivedAt) : '—' %></td>
             <td>
               <div class="table-actions">
-                <a class="btn btn-sm btn-outline" href="/admin/webhooks/<%= row.id %>">View</a>
+                <a class="btn btn-sm btn-outline" href="/admin/webhooks/<%= row.id %>" data-modal>View</a>
               </div>
             </td>
           </tr>

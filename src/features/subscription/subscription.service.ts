@@ -75,20 +75,81 @@ export async function getSubscriptionSnapshot(userId: string): Promise<Subscript
   };
 }
 
-/** Downgrade expired paid plans to the default free plan (no throw). */
+/** Downgrade expired paid plans to the default free plan, then grant this month's allowance (no throw). */
 export async function syncSubscriptionStatus(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { id: true, plan: true, planValidUntil: true, monthlyLimit: true, role: true },
   });
   if (!user) return;
+
   // Admin plans are granted directly and never expire.
-  if (user.role === 'ADMIN') return;
+  const expired =
+    user.role !== 'ADMIN' &&
+    !(await isFreePlanCode(user.plan)) &&
+    !isSubscriptionActive(user.planValidUntil);
+  if (expired) await downgradeToFreePlan(userId, { reason: 'subscription_expired' });
 
-  if (await isFreePlanCode(user.plan)) return;
-  if (isSubscriptionActive(user.planValidUntil)) return;
+  await ensureMonthlyAllowance(userId);
+}
 
-  await downgradeToFreePlan(userId, { reason: 'subscription_expired' });
+export const MONTHLY_ALLOWANCE_PREFIX = 'Monthly plan allowance';
+
+function startOfThisMonth(now = new Date()) {
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+/**
+ * Subscription. Once per calendar month, refills credits up to the plan's monthly limit,
+ * so a renewed (or yearly, or free) plan can actually use its quota. Unused credits are kept,
+ * never stacked: credits = max(credits, monthlyLimit).
+ *
+ * Granted only before the first verification of the month, and only once (ledger marker),
+ * so credits can't be refilled again mid-month. The user row is locked so two concurrent
+ * first requests can't both grant it.
+ */
+export async function ensureMonthlyAllowance(userId: string): Promise<number> {
+  const monthStart = startOfThisMonth();
+  const monthLabel = monthStart.toLocaleString('en-US', { month: 'short', year: 'numeric' });
+
+  // Cheap pre-check outside the transaction (the common case: nothing to do).
+  const [grantedThisMonth, usedThisMonth] = await Promise.all([
+    prisma.creditTransaction.count({
+      where: { userId, type: 'ADJUSTMENT', createdAt: { gte: monthStart }, description: { startsWith: MONTHLY_ALLOWANCE_PREFIX } },
+    }),
+    prisma.verification.count({ where: { userId, createdAt: { gte: monthStart } } }),
+  ]);
+  if (grantedThisMonth > 0 || usedThisMonth > 0) return 0;
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM User WHERE id = ${userId} FOR UPDATE`;
+
+    // Re-check under the lock.
+    const [granted, used, user] = await Promise.all([
+      tx.creditTransaction.count({
+        where: { userId, type: 'ADJUSTMENT', createdAt: { gte: monthStart }, description: { startsWith: MONTHLY_ALLOWANCE_PREFIX } },
+      }),
+      tx.verification.count({ where: { userId, createdAt: { gte: monthStart } } }),
+      tx.user.findUnique({ where: { id: userId }, select: { credits: true, monthlyLimit: true, isActive: true, plan: true } }),
+    ]);
+    if (!user || !user.isActive || granted > 0 || used > 0) return 0;
+
+    const amount = user.monthlyLimit - user.credits;
+    if (amount <= 0) return 0;
+
+    await tx.user.update({ where: { id: userId }, data: { credits: user.monthlyLimit } });
+    await tx.creditTransaction.create({
+      data: {
+        userId,
+        type: 'ADJUSTMENT',
+        amount,
+        balanceBefore: user.credits,
+        balanceAfter: user.monthlyLimit,
+        description: `${MONTHLY_ALLOWANCE_PREFIX} · ${monthLabel} (${user.plan})`,
+      },
+    });
+    return amount;
+  });
 }
 
 /** Subscription. Rejects a check when the paid plan has expired. */
