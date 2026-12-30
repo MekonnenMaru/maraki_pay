@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import type { ProviderResult } from '../providers/provider.types';
+import { type FetchFailure, withFetchFailure } from '../providers/shared/provider-utils';
 import {
   Prisma,
   VerificationAttemptStatus,
@@ -198,6 +200,29 @@ export function isMissingField(result: { rawResponse?: Record<string, unknown> }
   return MISSING_FIELD_ERRORS.includes(String(result.rawResponse?.error));
 }
 
+/** Errors where the bank answered, but not with a receipt we could open. */
+const UNREADABLE_ERRORS = ['API_ERROR', 'PDF_PARSE_FAILED', 'BASE64_DECODE_FAILED'];
+
+const OUTAGE_MESSAGES: Record<string, string> = {
+  PROVIDER_TIMEOUT: 'did not answer in time',
+  PROVIDER_UNREACHABLE: 'could not be reached',
+  PROVIDER_ACCESS_DENIED: 'refused our request',
+  PROVIDER_BUSY: 'is getting too many requests',
+  PROVIDER_ERROR: 'returned an error',
+  PROVIDER_BAD_RESPONSE: 'sent a receipt we could not read',
+};
+
+/** Verification. True when the bank gave no usable answer, so the payment may still be real. */
+export function isBankOutage(result: { errorCode?: string | null }): boolean {
+  return Boolean(result.errorCode && result.errorCode in OUTAGE_MESSAGES);
+}
+
+function findOutage(error: unknown, failure: FetchFailure | null, threw: boolean): string | null {
+  if (threw) return 'PROVIDER_ERROR';
+  if (error === 'RECEIPT_FETCH_FAILED') return failure === 'NOT_FOUND' ? null : (failure ?? 'PROVIDER_BAD_RESPONSE');
+  return UNREADABLE_ERRORS.includes(String(error)) ? 'PROVIDER_BAD_RESPONSE' : null;
+}
+
 /** Verification. Checks one payment, applies quota and risk, and stores the result. */
 export async function verifyTransaction(
   userId: string,
@@ -234,9 +259,10 @@ export async function verifyTransaction(
   const adapter = getProviderAdapter(provider.code, provider.name);
   const attemptStarted = new Date();
   let adapterError: string | null = null;
-  let result;
+  let failure: FetchFailure | null = null;
+  let result: ProviderResult;
   try {
-    result = await adapter.verify({
+    ({ result, failure } = await withFetchFailure(() => adapter.verify({
       reference,
       amount: input.amount,
       receiver: input.receiver,
@@ -245,7 +271,7 @@ export async function verifyTransaction(
       accountSuffix: linkSuffix ?? input.accountSuffix ?? input.suffix,
       suffix: linkSuffix ?? input.suffix ?? input.accountSuffix,
       phoneNumber: input.phoneNumber,
-    });
+    })));
   } catch (err) {
     adapterError = err instanceof Error ? err.message : 'Provider request failed';
     result = {
@@ -276,6 +302,49 @@ export async function verifyTransaction(
     });
   }
 
+  const providerMessage =
+    result.raw && typeof result.raw.message === 'string' ? result.raw.message : null;
+  const outage = findOutage(result.raw?.error, failure, adapterError != null);
+  const outageMessage = outage
+    ? `${provider.name} ${OUTAGE_MESSAGES[outage]}. ${providerMessage ?? 'The payment may still be real: try again later or check it by hand.'}`
+    : null;
+  if (failure === 'NOT_FOUND' && !result.verified) result.status = VerificationStatus.NOT_FOUND;
+
+  // The bank gave no answer about a new payment, so it is not charged or saved as failed.
+  if (outage && !existing) {
+    const requestId = crypto.randomUUID();
+    const responseTimeMs = Date.now() - startedAt;
+    await recordApiUsage({
+      userId,
+      apiKeyId: context.apiKeyId,
+      requestId,
+      endpoint: context.endpoint ?? '/api/v1/verify',
+      method: context.method ?? 'POST',
+      providerId: provider.id,
+      statusCode: 503,
+      responseTimeMs,
+      ipAddress: context.ipAddress,
+      userAgent: context.userAgent,
+    });
+    return formatVerification({
+      requestId,
+      status: VerificationStatus.FAILED,
+      provider,
+      reference,
+      amount: null,
+      currency: 'ETB',
+      sender: null,
+      receiver: null,
+      transactionDate: null,
+      riskScore: null,
+      riskFlags: [],
+      errorCode: outage,
+      errorMessage: outageMessage,
+      responseTimeMs,
+      rawResponse: result.raw ?? {},
+    });
+  }
+
   // Store CBE links under the FT number, so a link and an FT number count as one payment.
   let storedReference = reference;
   if (isCbeLink) {
@@ -301,9 +370,6 @@ export async function verifyTransaction(
       ? VerificationAttemptStatus.NOT_FOUND
       : VerificationAttemptStatus.FAILED;
 
-  const providerMessage =
-    result.raw && typeof result.raw.message === 'string' ? result.raw.message : null;
-
   const verificationData = {
     status,
     amount: result.amount ?? null,
@@ -315,10 +381,10 @@ export async function verifyTransaction(
     riskScore: risk.score,
     riskFlags: risk.flags,
     rawResponse: (result.raw ?? {}) as Prisma.InputJsonValue,
-    errorCode: verified ? null : adapterError ? 'PROVIDER_ERROR' : status,
+    errorCode: verified ? null : (outage ?? status),
     errorMessage: verified
       ? null
-      : adapterError ||
+      : outageMessage ||
         providerMessage ||
         (status === VerificationStatus.NOT_FOUND ? 'Payment not found' : 'Verification failed'),
     responseTimeMs,
@@ -400,7 +466,7 @@ export async function verifyTransaction(
     endpoint: context.endpoint ?? '/api/v1/verify',
     method: context.method ?? 'POST',
     providerId: provider.id,
-    statusCode: verified ? 200 : 404,
+    statusCode: verified ? 200 : outage ? 503 : 404,
     responseTimeMs,
     ipAddress: context.ipAddress,
     userAgent: context.userAgent,

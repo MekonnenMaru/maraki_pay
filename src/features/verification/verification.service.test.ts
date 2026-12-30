@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = { id: string; userId: string; reference: string; createdAt: Date } & Record<string, unknown>;
 
@@ -197,5 +197,42 @@ describe('the same new payment sent several times at once', () => {
     expect(results.filter((r) => r.previouslyVerified)).toHaveLength(2);
     expect(rows).toHaveLength(1);
     expect(charge).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('when the bank gives no answer', () => {
+  const input = { provider: 'MPESA', reference: 'ULU12ABCDE' };
+  const noReceipt = { verified: false, status: 'FAILED', currency: 'ETB', raw: { error: 'RECEIPT_FETCH_FAILED' } };
+  const answer = (status: number) => async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { status }));
+    const { fetchText } = await import('../providers/shared/provider-utils');
+    await fetchText('https://example.test');
+    return noReceipt;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('does not charge or save a new payment', async () => {
+    verify.mockReset().mockImplementation(answer(403));
+    const result = await verifyTransaction('u1', input);
+    expect(result).toMatchObject({ verified: false, errorCode: 'PROVIDER_ACCESS_DENIED' });
+    expect(result.errorMessage).toContain('refused our request');
+    expect(rows).toHaveLength(0);
+    expect(charge).not.toHaveBeenCalled();
+  });
+
+  it('charges and saves when the bank says the payment does not exist', async () => {
+    verify.mockReset().mockImplementation(answer(400));
+    expect(await verifyTransaction('u1', input)).toMatchObject({ status: 'NOT_FOUND', errorCode: 'NOT_FOUND' });
+    expect(rows).toHaveLength(1);
+    expect(charge).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a confirmed payment and still reports the outage', async () => {
+    verify.mockReset().mockResolvedValueOnce({ verified: true, status: 'VERIFIED', amount: 50, currency: 'ETB', raw: {} });
+    await verifyTransaction('u1', input);
+    verify.mockImplementation(answer(403));
+    const again = await verifyTransaction('u1', input);
+    expect(again).toMatchObject({ verified: false, errorCode: 'PROVIDER_ACCESS_DENIED', previouslyVerified: true });
+    expect(rows[0]).toMatchObject({ status: 'VERIFIED', amount: 50 });
   });
 });
