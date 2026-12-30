@@ -30,9 +30,6 @@ const envSchema = z.object({
   /** Express trust proxy hops — required behind nginx/Caddy (set to 1). */
   TRUST_PROXY: z.string().optional(),
 
-  /** Optional CBE mobile receipt API headers */
-  CBE_APP_ID: z.string().optional(),
-  CBE_APP_VERSION: z.string().optional(),
 });
 
 const config = envSchema.parse(process.env);

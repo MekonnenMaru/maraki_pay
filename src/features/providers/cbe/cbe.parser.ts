@@ -14,35 +14,55 @@ export type CbeReceipt = {
   receiptUrl: string;
 };
 
-type CbeTransactionResponse = {
-  id?: string;
-  debitAccountHolder?: string;
-  debitAccountNo?: string;
-  creditAccountHolder?: string;
-  creditAccountNo?: string;
-  amountCredited?: string;
-  dateTimes?: string[];
-  paymentDetails?: string[];
+/** CBE. Body of `mbreciept.cbe.com.et/api/receipt/<token>`. */
+export type CbeReceiptResponse = {
+  payment?: {
+    payer?: string;
+    payerAccount?: string;
+    receiver?: string;
+    receiverAccount?: string;
+    dateTime?: string;
+    referenceNo?: string;
+    reason?: string;
+    amount?: string;
+    status?: string;
+    statusDesc?: string;
+    thirdPartyStatus?: string;
+  };
 };
 
-/** CBE. Receipt from the newer JSON API. */
-export function parseCbeJsonReceipt(data: CbeTransactionResponse, token: string): CbeReceipt | null {
-  const amount = parseBirrAmount(data.amountCredited ?? null);
-  if (!amount || !data.debitAccountHolder || !data.creditAccountHolder) return null;
+/** CBE. Same success rule as CBE's own receipt page: failed and pending transfers also have receipts. */
+export function isCbePaymentCompleted(data: CbeReceiptResponse): boolean {
+  const thirdPartyStatus = data.payment?.thirdPartyStatus?.toUpperCase();
+  if (thirdPartyStatus) return thirdPartyStatus === 'SUCCESS';
+  if (data.payment?.statusDesc?.toUpperCase() === 'FAILURE') return false;
+  const status = data.payment?.status?.toUpperCase();
+  return !status || status === 'COMPLETED';
+}
 
-  const dateRaw = data.dateTimes?.[0];
-  const transactionDate = dateRaw ? new Date(dateRaw) : null;
+/** CBE. Receipts show Ethiopian time with no offset, e.g. "Dec 30, 2026, 10:17 AM". */
+function parseCbeDate(raw: string | undefined): Date | null {
+  if (!raw) return null;
+  const date = new Date(`${raw} GMT+0300`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** CBE. Receipt from the newer JSON API. */
+export function parseCbeJsonReceipt(data: CbeReceiptResponse, token: string): CbeReceipt | null {
+  const payment = data.payment;
+  const amount = parseBirrAmount(payment?.amount);
+  if (!payment?.payer || !payment.receiver || !payment.referenceNo || !amount) return null;
 
   return {
-    reference: (data.id ?? token).toUpperCase(),
-    payerName: titleCase(data.debitAccountHolder),
-    payerAccount: data.debitAccountNo ?? '',
-    receiverName: titleCase(data.creditAccountHolder),
-    receiverAccount: data.creditAccountNo ?? '',
+    reference: payment.referenceNo.toUpperCase(),
+    payerName: titleCase(payment.payer),
+    payerAccount: payment.payerAccount ?? '',
+    receiverName: titleCase(payment.receiver),
+    receiverAccount: payment.receiverAccount ?? '',
     amount,
     currency: 'ETB',
-    transactionDate: transactionDate && !Number.isNaN(transactionDate.getTime()) ? transactionDate : null,
-    reason: data.paymentDetails?.join(' ') || null,
+    transactionDate: parseCbeDate(payment.dateTime),
+    reason: payment.reason || null,
     receiptUrl: `https://mbreciept.cbe.com.et/${token}`,
   };
 }
@@ -61,7 +81,6 @@ export function parseCbePdfText(rawText: string): CbeReceipt | null {
   const reference = text.match(/Reference No\.?\s*\(VAT Invoice No\)\s*:?\s*([A-Z0-9]+)/i)?.[1]?.trim();
   const dateRaw = text.match(/Payment Date & Time\s*:?\s*([\d\/,: ]+[APM]{2})/i)?.[1]?.trim();
   const amount = parseBirrAmount(amountText ?? null);
-  const transactionDate = dateRaw ? new Date(dateRaw) : null;
 
   if (!payerName || !receiverName || !amount || !reference) return null;
 
@@ -73,7 +92,7 @@ export function parseCbePdfText(rawText: string): CbeReceipt | null {
     receiverAccount,
     amount,
     currency: 'ETB',
-    transactionDate: transactionDate && !Number.isNaN(transactionDate.getTime()) ? transactionDate : null,
+    transactionDate: parseCbeDate(dateRaw),
     reason,
     receiptUrl: '',
   };

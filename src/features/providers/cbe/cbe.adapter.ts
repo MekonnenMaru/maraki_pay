@@ -9,12 +9,15 @@ import {
   isCbeReference,
   resolveCbeSuffix,
 } from './cbe.reference';
-import { parseCbeJsonReceipt, parseCbePdfText } from './cbe.parser';
+import {
+  CbeReceipt,
+  CbeReceiptResponse,
+  isCbePaymentCompleted,
+  parseCbeJsonReceipt,
+  parseCbePdfText,
+} from './cbe.parser';
 
-const CBE_APP_ID = process.env.CBE_APP_ID || 'd1292e42-7400-49de-a2d3-9731caa4c819';
-const CBE_APP_VERSION = process.env.CBE_APP_VERSION || '0a01980b-9859-1369-8198-59f403820000';
-
-function toResult(receipt: NonNullable<ReturnType<typeof parseCbeJsonReceipt>>, source: string): ProviderResult {
+function toResult(receipt: CbeReceipt, source: string): ProviderResult {
   return {
     verified: true,
     status: VerificationStatus.VERIFIED,
@@ -38,13 +41,7 @@ function toResult(receipt: NonNullable<ReturnType<typeof parseCbeJsonReceipt>>, 
 }
 
 async function verifyNewCbe(token: string): Promise<ProviderResult> {
-  const url = `https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/${token}`;
-  const data = await fetchJson<Parameters<typeof parseCbeJsonReceipt>[0]>(url, {
-    Origin: 'https://mbreciept.cbe.com.et',
-    Referer: 'https://mbreciept.cbe.com.et/',
-    'x-app-id': CBE_APP_ID,
-    'x-app-version': CBE_APP_VERSION,
-  });
+  const data = await fetchJson<CbeReceiptResponse>(`https://mbreciept.cbe.com.et/api/receipt/${token}`);
 
   if (!data) {
     return {
@@ -62,6 +59,15 @@ async function verifyNewCbe(token: string): Promise<ProviderResult> {
       status: VerificationStatus.NOT_FOUND,
       currency: 'ETB',
       raw: { provider: 'CBE', reference: token, error: 'RECEIPT_PARSE_FAILED' },
+    };
+  }
+
+  if (!isCbePaymentCompleted(data)) {
+    return {
+      verified: false,
+      status: VerificationStatus.FAILED,
+      currency: 'ETB',
+      raw: { provider: 'CBE', reference: receipt.reference, error: 'TRANSACTION_NOT_COMPLETED' },
     };
   }
 

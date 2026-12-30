@@ -7,6 +7,7 @@ import { prisma } from '../../config/database';
 import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { getProviderAdapter, normalizeProviderReference } from '../providers/registry/registry';
 import { extractBoaReference, resolveBoaSuffix } from '../providers/boa/boa.parser';
+import { resolveCbeSuffix } from '../providers/cbe/cbe.reference';
 import { getActiveProviderByCode } from '../providers/provider.service';
 import { applyCreditChange, getPurchasedTopUpThisMonth } from '../credits/credit.service';
 import { ensureActiveSubscription } from '../subscription/subscription.service';
@@ -26,6 +27,9 @@ export type VerifyContext = {
   /** Platform billing verify — skips quota and credit deduction */
   billing?: boolean;
 };
+
+/** Longest reference we store. Longer input is allowed only when a reference can be read out of it. */
+const MAX_STORED_REFERENCE = 120;
 
 function runRiskChecks(
   result: { amount?: number; receiver?: string },
@@ -194,10 +198,15 @@ export async function verifyTransaction(
   const provider = await getActiveProviderByCode(input.provider);
   const boaReference = provider.code === 'BOA' ? extractBoaReference(input.reference) : null;
   const reference = boaReference ?? normalizeProviderReference(provider.code, input.reference);
-  const boaSuffix =
-    provider.code === 'BOA'
-      ? resolveBoaSuffix(input.reference, input.accountSuffix ?? input.suffix)
-      : null;
+  if (reference.length > MAX_STORED_REFERENCE) {
+    throw new AppError('No payment reference found in this text.', 400);
+  }
+
+  // Receipt links carry the account digits, and `reference` no longer has them.
+  const inputSuffix = input.accountSuffix ?? input.suffix;
+  let linkSuffix: string | null = null;
+  if (provider.code === 'BOA') linkSuffix = resolveBoaSuffix(input.reference, inputSuffix);
+  if (provider.code === 'CBE') linkSuffix = resolveCbeSuffix(input.reference, inputSuffix);
   const startedAt = Date.now();
 
   const existing = await prisma.verification.findUnique({
@@ -223,8 +232,8 @@ export async function verifyTransaction(
       receiver: input.receiver,
       sender: input.sender,
       transactionDate: input.transactionDate,
-      accountSuffix: boaSuffix ?? input.accountSuffix ?? input.suffix,
-      suffix: boaSuffix ?? input.suffix ?? input.accountSuffix,
+      accountSuffix: linkSuffix ?? input.accountSuffix ?? input.suffix,
+      suffix: linkSuffix ?? input.suffix ?? input.accountSuffix,
       phoneNumber: input.phoneNumber,
     });
   } catch (err) {
