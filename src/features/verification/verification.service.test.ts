@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Row = { id: string; userId: string; reference: string; createdAt: Date } & Record<string, unknown>;
+
+const { verify, rows, user, charge } = vi.hoisted(() => ({
+  verify: vi.fn(),
+  rows: [] as Row[],
+  user: { isActive: true, credits: 5, monthlyLimit: 100 },
+  charge: vi.fn(),
+}));
+
+vi.mock('../../config/database', () => ({
+  prisma: {
+    user: { findUnique: async () => user },
+    verification: {
+      count: async () => 0,
+      findUnique: async ({ where }: { where: { providerId_reference: { reference: string } } }) =>
+        rows.find((row) => row.reference === where.providerId_reference.reference) ?? null,
+    },
+    $transaction: (run: (tx: unknown) => unknown) =>
+      run({
+        verification: {
+          create: async ({ data }: { data: Row }) => {
+            const row = { ...data, id: `v${rows.length + 1}`, createdAt: new Date() };
+            rows.push(row);
+            return row;
+          },
+          update: async ({ where, data }: { where: { id: string }; data: Partial<Row> }) =>
+            Object.assign(rows.find((row) => row.id === where.id)!, data),
+        },
+        verificationAttempt: { create: async () => ({}) },
+      }),
+  },
+}));
+vi.mock('../credits/credit.service', () => ({
+  applyCreditChange: charge,
+  getPurchasedTopUpThisMonth: async () => 0,
+}));
+vi.mock('../subscription/subscription.service', () => ({ ensureActiveSubscription: async () => {} }));
+vi.mock('../usage/usage.service', () => ({ recordApiUsage: async () => {} }));
+vi.mock('../providers/provider.service', () => ({
+  getActiveProviderByCode: async (code: string) => ({ id: 'p1', code, name: code }),
+}));
+vi.mock('../providers/registry/registry', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../providers/registry/registry')>()),
+  getProviderAdapter: () => ({ verify }),
+}));
+
+import { verifyTransaction } from './verification.service';
+import { verifySchema } from './verification.schema';
+
+const link = 'https://apps.cbe.com.et:100/?id=FT26364F1GTC12345678';
+const sms = `Dear Customer, ${'you have transferred ETB 50.00 '.repeat(5)}${link} Thanks for Banking with CBE.`;
+
+beforeEach(() => {
+  rows.length = 0;
+  user.credits = 5;
+  charge.mockReset();
+});
+
+describe('verifyTransaction reference handling', () => {
+  beforeEach(() => {
+    verify.mockReset().mockResolvedValue({ verified: false, status: 'NOT_FOUND', currency: 'ETB' });
+  });
+
+  it.each([link, sms])('keeps the account digits from a CBE link: %s', async (reference) => {
+    const input = verifySchema.parse({ provider: 'CBE', reference });
+    await verifyTransaction('u1', input);
+    expect(verify).toHaveBeenCalledWith(
+      expect.objectContaining({ reference: 'FT26364F1GTC', accountSuffix: '12345678' }),
+    );
+  });
+
+  it('keeps the suffix sent with a CBE FT number', async () => {
+    const input = { provider: 'CBE', reference: 'FT26364F1GTC', accountSuffix: '87654321' };
+    await verifyTransaction('u1', input);
+    expect(verify).toHaveBeenCalledWith(expect.objectContaining({ accountSuffix: '87654321' }));
+  });
+
+  it('rejects long text with no reference in it', async () => {
+    await expect(
+      verifyTransaction('u1', { provider: 'CBE', reference: 'hello there '.repeat(20) }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(verify).not.toHaveBeenCalled();
+  });
+});
+
+describe('one CBE payment sent as a link and as an FT number', () => {
+  const token = 'v2-hfHCxNHXqWzsordyc9H0';
+  const byLink = { provider: 'CBE', reference: `https://mbreciept.cbe.com.et/${token}` };
+  const byFt = { provider: 'CBE', reference: 'FT26364F1GTC', accountSuffix: '12345678' };
+
+  beforeEach(() => {
+    verify.mockReset().mockResolvedValue({
+      verified: true,
+      status: 'VERIFIED',
+      amount: 50,
+      currency: 'ETB',
+      raw: { reference: 'FT26364F1GTC' },
+    });
+  });
+
+  it.each([
+    ['link then FT', byLink, byFt],
+    ['FT then link', byFt, byLink],
+    ['link twice', byLink, byLink],
+  ])('%s: one row, one charge, and a warning', async (_name, first, second) => {
+    const a = await verifyTransaction('u1', first);
+    const b = await verifyTransaction('u2', second);
+    expect(a.previouslyVerified).toBeUndefined();
+    expect(a.reference).toBe('FT26364F1GTC');
+    expect(b.previouslyVerified).toBe(true);
+    expect(b.verifiedByAnotherAccount).toBe(true);
+    expect(rows).toHaveLength(1);
+    expect(charge).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves a row saved earlier under the link to the FT number', async () => {
+    rows.push({ id: 'old', userId: 'u1', reference: token, createdAt: new Date() });
+    const result = await verifyTransaction('u1', byLink);
+    expect(result.previouslyVerified).toBe(true);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.reference).toBe('FT26364F1GTC');
+  });
+
+  it('still blocks a new link when credits run out', async () => {
+    user.credits = 0;
+    await expect(verifyTransaction('u1', byLink)).rejects.toMatchObject({ statusCode: 403 });
+    expect(rows).toHaveLength(0);
+  });
+});

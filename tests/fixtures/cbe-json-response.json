@@ -1,10 +1,27 @@
 {
-  "id": "FT25211G11JQ",
-  "debitAccountHolder": "JOHN DOE",
-  "debitAccountNo": "1000****2233",
-  "creditAccountHolder": "MERCHANT PLC",
-  "creditAccountNo": "1000****5566",
-  "amountCredited": "1250.75",
-  "dateTimes": ["2025-09-09T10:20:00+03:00"],
-  "paymentDetails": ["Payment for services"]
+  "company": {
+    "name": "Commercial Bank of Ethiopia",
+    "vatReceiptNo": "FT253313KVLX"
+  },
+  "customer": {
+    "name": "John Doe"
+  },
+  "payment": {
+    "payer": "JOHN DOE",
+    "payerAccount": "1****2233",
+    "receiver": "MERCHANT PLC",
+    "receiverAccount": "1****5566",
+    "dateTime": "Dec 30, 2026, 10:17 AM",
+    "referenceNo": "FT25211G11JQ",
+    "reason": "MB Transfer",
+    "amount": "1,250.75 ETB",
+    "commission": "0.50 ETB",
+    "totalCharge": "0.61 ETB",
+    "totalDebited": "1,251.36 ETB",
+    "status": "COMPLETED",
+    "platformTransactionType": "A2A",
+    "billPayment": {
+      "paymentType": "A2A"
+    }
+  }
 }

@@ -41,7 +41,7 @@ export function toDirectSuccessResponse(
   result: ProviderResult,
 ): Record<string, unknown> {
   const amount = result.amount ?? 0;
-  const receiverName = result.receiverName ?? 'Mekonnen Maru';
+  const receiverName = result.receiverName ?? null;
   const receiverAccount = result.receiver ?? '';
 
   const base: Record<string, unknown> = {

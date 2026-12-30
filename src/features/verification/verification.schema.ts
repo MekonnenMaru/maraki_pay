@@ -3,7 +3,8 @@ import { z } from 'zod';
 /** v1 verification. Body for one check: `provider`, `reference`, and the bank’s extra fields. */
 export const verifySchema = z.object({
   provider: z.string().min(2).max(40),
-  reference: z.string().min(3).max(120),
+  /** Long enough for a whole bank SMS. */
+  reference: z.string().min(3).max(1000),
   amount: z.number().positive().optional(),
   receiver: z.string().max(120).optional(),
   sender: z.string().max(120).optional(),

@@ -7,6 +7,7 @@ import { prisma } from '../../config/database';
 import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { getProviderAdapter, normalizeProviderReference } from '../providers/registry/registry';
 import { extractBoaReference, resolveBoaSuffix } from '../providers/boa/boa.parser';
+import { extractNewCbeToken, isCbeFtNumber, resolveCbeSuffix } from '../providers/cbe/cbe.reference';
 import { getActiveProviderByCode } from '../providers/provider.service';
 import { applyCreditChange, getPurchasedTopUpThisMonth } from '../credits/credit.service';
 import { ensureActiveSubscription } from '../subscription/subscription.service';
@@ -26,6 +27,9 @@ export type VerifyContext = {
   /** Platform billing verify — skips quota and credit deduction */
   billing?: boolean;
 };
+
+/** Longest reference we store. Longer input is allowed only when a reference can be read out of it. */
+const MAX_STORED_REFERENCE = 120;
 
 function runRiskChecks(
   result: { amount?: number; receiver?: string },
@@ -194,21 +198,27 @@ export async function verifyTransaction(
   const provider = await getActiveProviderByCode(input.provider);
   const boaReference = provider.code === 'BOA' ? extractBoaReference(input.reference) : null;
   const reference = boaReference ?? normalizeProviderReference(provider.code, input.reference);
-  const boaSuffix =
-    provider.code === 'BOA'
-      ? resolveBoaSuffix(input.reference, input.accountSuffix ?? input.suffix)
-      : null;
+  if (reference.length > MAX_STORED_REFERENCE) {
+    throw new AppError('No payment reference found in this text.', 400);
+  }
+
+  // Receipt links carry the account digits, and `reference` no longer has them.
+  const inputSuffix = input.accountSuffix ?? input.suffix;
+  let linkSuffix: string | null = null;
+  if (provider.code === 'BOA') linkSuffix = resolveBoaSuffix(input.reference, inputSuffix);
+  if (provider.code === 'CBE') linkSuffix = resolveCbeSuffix(input.reference, inputSuffix);
   const startedAt = Date.now();
 
-  const existing = await prisma.verification.findUnique({
-    where: { providerId_reference: { providerId: provider.id, reference } },
-    include: { provider: true },
-  });
+  const findByReference = (value: string) =>
+    prisma.verification.findUnique({
+      where: { providerId_reference: { providerId: provider.id, reference: value } },
+      include: { provider: true },
+    });
+  let existing = await findByReference(reference);
 
-  const isRecheck = Boolean(existing);
-  const recheckSameUser = existing?.userId === userId;
-
-  if (!context.billing && !isRecheck) {
+  // A CBE receipt link hides its FT number until CBE answers, so its quota check waits until then.
+  const isCbeLink = provider.code === 'CBE' && extractNewCbeToken(reference) != null;
+  if (!context.billing && !existing && !isCbeLink) {
     await assertQuota(userId);
   }
 
@@ -223,8 +233,8 @@ export async function verifyTransaction(
       receiver: input.receiver,
       sender: input.sender,
       transactionDate: input.transactionDate,
-      accountSuffix: boaSuffix ?? input.accountSuffix ?? input.suffix,
-      suffix: boaSuffix ?? input.suffix ?? input.accountSuffix,
+      accountSuffix: linkSuffix ?? input.accountSuffix ?? input.suffix,
+      suffix: linkSuffix ?? input.suffix ?? input.accountSuffix,
       phoneNumber: input.phoneNumber,
     });
   } catch (err) {
@@ -235,6 +245,21 @@ export async function verifyTransaction(
       currency: 'ETB',
     };
   }
+
+  // Store CBE links under the FT number, so a link and an FT number count as one payment.
+  let storedReference = reference;
+  if (isCbeLink) {
+    const ftNumber = result.raw?.reference;
+    if (isCbeFtNumber(ftNumber)) {
+      storedReference = ftNumber;
+      existing = (await findByReference(ftNumber)) ?? existing;
+    }
+    if (!context.billing && !existing) {
+      await assertQuota(userId);
+    }
+  }
+  const isRecheck = Boolean(existing);
+  const recheckSameUser = existing?.userId === userId;
 
   const risk = runRiskChecks(result, input);
   const verified = Boolean(result.verified) && risk.score < 50;
@@ -276,14 +301,14 @@ export async function verifyTransaction(
     const saved = existing
       ? await tx.verification.update({
           where: { id: existing.id },
-          data: verificationData,
+          data: { ...verificationData, reference: storedReference },
           include: { provider: true },
         })
       : await tx.verification.create({
           data: {
             userId,
             providerId: provider.id,
-            reference,
+            reference: storedReference,
             ...verificationData,
           },
           include: { provider: true },

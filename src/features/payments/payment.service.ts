@@ -23,8 +23,9 @@ import { activatePlanSubscription, switchToFreePlan } from '../subscription/subs
 import {
   assertBillingReferenceAvailable,
   billingReceiverHints,
-  normalizeBillingReference,
+  isUnresolvedCbeLink,
   registerBillingReceipt,
+  resolveBillingReference,
   verifyPaymentForBilling,
 } from './billing-verify.service';
 import { lockPaymentOrderForUpdate } from './payment-order.lock';
@@ -437,6 +438,20 @@ export async function submitPaymentReference(
   const ref = String(reference || '').trim();
   if (ref.length < 4) throw new AppError('Enter a valid payment reference', 400);
 
+  // Asks CBE about receipt links, so it runs before the row lock.
+  const target = await prisma.paymentOrder.findUnique({
+    where: { id: orderId },
+    include: { method: true },
+  });
+  if (!target || target.userId !== userId) {
+    throw new AppError('Payment order not found', 404);
+  }
+  const providerCode = target.method?.providerCode?.trim();
+  const storedRef =
+    providerCode && OPEN_PAYMENT_STATUSES.includes(target.status)
+      ? await resolveBillingReference(providerCode, ref)
+      : ref.slice(0, 120);
+
   const submitResult = await prisma.$transaction(async (tx) => {
     await lockPaymentOrderForUpdate(tx, orderId);
 
@@ -455,11 +470,6 @@ export async function submitPaymentReference(
     if (!OPEN_PAYMENT_STATUSES.includes(order.status)) {
       throw new AppError('This payment can no longer be updated', 400);
     }
-
-    const providerCode = order.method?.providerCode?.trim();
-    const storedRef = providerCode
-      ? normalizeBillingReference(providerCode, ref)
-      : ref.slice(0, 120);
 
     if (providerCode) {
       await assertBillingReferenceAvailable(providerCode, storedRef, order.id);
@@ -641,6 +651,19 @@ export async function cancelPaymentOrder(orderId: string, userId: string, meta: 
   return updated;
 }
 
+/** Payments. FT number for an open order that still holds a CBE link. Runs before the row lock. */
+async function resolveOrderReference(orderId: string): Promise<{ from: string; to: string } | null> {
+  const order = await prisma.paymentOrder.findUnique({
+    where: { id: orderId },
+    include: { method: true },
+  });
+  const from = order?.paymentReference?.trim();
+  const providerCode = order?.method?.providerCode?.trim();
+  if (!order || !from || !providerCode || !OPEN_PAYMENT_STATUSES.includes(order.status)) return null;
+  if (!isUnresolvedCbeLink(providerCode, from)) return null;
+  return { from, to: await resolveBillingReference(providerCode, from) };
+}
+
 /** Payments. Marks an order paid and applies the plan or credits. */
 export async function confirmPaymentOrder(
   orderId: string,
@@ -648,6 +671,7 @@ export async function confirmPaymentOrder(
   meta: ActorMeta = {},
   options: { auto?: boolean; billingSnapshot?: Record<string, unknown> } = {},
 ) {
+  const resolved = await resolveOrderReference(orderId);
   const markPaid = await prisma.$transaction(async (tx) => {
     await lockPaymentOrderForUpdate(tx, orderId);
 
@@ -672,7 +696,15 @@ export async function confirmPaymentOrder(
     }
 
     const providerCode = order.method?.providerCode?.trim();
-    const paymentReference = order.paymentReference?.trim();
+    let paymentReference = order.paymentReference?.trim();
+    if (resolved && paymentReference === resolved.from) paymentReference = resolved.to;
+    if (providerCode && paymentReference && isUnresolvedCbeLink(providerCode, paymentReference)) {
+      throw new AppError(
+        'CBE did not confirm this receipt link, so we cannot check if it was already used. Try again later, or ask the customer to submit the FT number.',
+        409,
+        'CBE_LINK_UNRESOLVED',
+      );
+    }
     if (providerCode && paymentReference) {
       await assertBillingReferenceAvailable(providerCode, paymentReference, order.id);
     }
@@ -682,6 +714,7 @@ export async function confirmPaymentOrder(
       data: {
         status: PaymentOrderStatus.PAID,
         paidAt: new Date(),
+        paymentReference,
         reviewedById: adminUserId,
         autoVerifyNote: options.auto ? null : undefined,
       },

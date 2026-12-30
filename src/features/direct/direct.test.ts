@@ -21,6 +21,17 @@ describe('direct routes', () => {
     expect(body.creditedPartyAccountNo).toBe('251912345678');
   });
 
+  it('does not invent a receiver name', () => {
+    const body = toDirectSuccessResponse('cbe', 'FT25211G11JQ', {
+      verified: true,
+      status: VerificationStatus.VERIFIED,
+      amount: 250,
+      currency: 'ETB',
+    });
+    expect(body.receiverName).toBeNull();
+    expect(body.creditedPartyName).toBeNull();
+  });
+
   it('builds flat error response', () => {
     const body = toDirectErrorResponse('Invalid API key');
     expect(body).toEqual({ success: false, error: 'Invalid API key' });
