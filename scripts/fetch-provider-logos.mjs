@@ -14,14 +14,7 @@ const remote = {
   kaafiebirr: 'https://verify.et/assets/kaafiebirr-DzC0ZMLN.svg',
 };
 
-const page = await fetch('https://verify.et/');
-const html = await page.text();
-const dataUrls = [...html.matchAll(/data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/g)];
-const inlineNames = ['awash', 'mpesa', 'telebirr'];
-dataUrls.slice(0, inlineNames.length).forEach((match, i) => {
-  writeFileSync(join(outDir, `${inlineNames[i]}.svg`), Buffer.from(match[1], 'base64'));
-  console.log('saved inline', inlineNames[i]);
-});
+// Awash, M-Pesa and Telebirr are kept by hand, from awashbank.com, safaricom.et and ethiotelecom.et.
 
 for (const [name, url] of Object.entries(remote)) {
   const res = await fetch(url);
