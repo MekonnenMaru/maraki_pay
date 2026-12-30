@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { googleCallback, googleStart } from '../auth/google.controller';
 import { optionalAuth, requireWebAuth, requireWebAdmin } from '../auth/auth.middleware';
 import adminRoutes from '../admin/admin.routes';
 import {
@@ -53,6 +54,8 @@ router.get('/register', registerPage);
 router.post('/login', loginAction);
 router.post('/register', registerAction);
 router.get('/logout', logoutAction);
+router.get('/auth/google', googleStart);
+router.get('/auth/google/callback', googleCallback);
 router.get('/docs', docsPage);
 router.get('/docs/api', docsPage);
 router.get('/pricing', pricingPage);

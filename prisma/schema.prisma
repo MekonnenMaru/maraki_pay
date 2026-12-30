@@ -137,9 +137,24 @@ model User {
   auditLogs          AuditLog[]
   paymentOrders      PaymentOrder[]
   reviewedPayments   PaymentOrder[] @relation("PaymentReviewer")
+  authIdentities     AuthIdentity[]
 
   @@index([isActive])
   @@index([plan])
+}
+
+/// Outside sign-in linked to a user, such as a Google account.
+model AuthIdentity {
+  id             String   @id @default(uuid())
+  provider       String
+  /// Stable id from the provider (Google `sub`). Emails can change, this does not.
+  providerUserId String
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
 }
 
 

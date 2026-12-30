@@ -2,14 +2,14 @@ import { z } from 'zod';
 
 /** Auth. Name, email, and password for registration. */
 export const registerSchema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  password: z.string().min(8),
+  name: z.string().trim().min(2, 'Enter your full name.').max(120, 'Use a shorter name.'),
+  email: z.string().trim().email('Enter a valid email address.'),
+  password: z.string().min(8, 'Use at least 8 characters for your password.'),
 });
 
 /** Auth. Email and password for login. */
 export const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(1),
 });
 

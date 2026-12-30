@@ -27,6 +27,10 @@ const envSchema = z.object({
   /** Public HTTPS origin for docs examples, e.g. https://pay.maraki.et */
   PUBLIC_APP_URL: z.string().url().optional(),
 
+  /** Google sign-in. The button shows only when both are set. */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+
   /** Express trust proxy hops — required behind nginx/Caddy (set to 1). */
   TRUST_PROXY: z.string().optional(),
 
