@@ -28,6 +28,17 @@
       <input type="hidden" name="back" value="/admin/users/<%= account.id %>">
       <button class="btn btn-sm <%= account.isActive ? 'btn-ghost-danger' : '' %>" type="submit"><%= account.isActive ? 'Suspend' : 'Enable' %></button>
     </form>
+    <button
+      type="button"
+      class="btn btn-sm btn-ghost-danger"
+      data-open-modal="confirmActionModal"
+      data-action="/admin/users/<%= account.id %>/delete"
+      data-title="Delete user"
+      data-message="Delete <%= account.name %> (<%= account.email %>) for good? Their account, sign-in and API keys are removed and can't be restored. Payments and check history are kept as “Deleted user”."
+      data-submit="Delete user"
+      data-danger="1"
+      data-back="/admin/users"
+    >Delete</button>
     <% } %>
   </div>
 </section>

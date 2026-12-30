@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { isDeletedEmail } from '../../shared/utils/deletedEmail';
 
 /** Auth. Name, email, and password for registration. */
 export const registerSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name.').max(120, 'Use a shorter name.'),
-  email: z.string().trim().email('Enter a valid email address.').max(191, 'Use a shorter email address.'),
+  email: z.string().trim().email('Enter a valid email address.').max(191, 'Use a shorter email address.')
+    .refine((email) => !isDeletedEmail(email), 'Enter a valid email address.'),
   password: z.string().min(8, 'Use at least 8 characters for your password.'),
 });
 
