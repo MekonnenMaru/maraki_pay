@@ -129,3 +129,57 @@ describe('one CBE payment sent as a link and as an FT number', () => {
     expect(rows).toHaveLength(0);
   });
 });
+
+describe('a check that did not reach the bank', () => {
+  it('is not charged or logged when the account digits are missing', async () => {
+    verify.mockReset().mockResolvedValue({
+      verified: false,
+      status: 'FAILED',
+      currency: 'ETB',
+      raw: { error: 'MISSING_ACCOUNT_SUFFIX', message: 'CBE needs the last 8 digits' },
+    });
+    const result = await verifyTransaction('u1', { provider: 'CBE', reference: 'FT26364F1GTC' });
+    expect(result).toMatchObject({
+      verified: false,
+      errorCode: 'MISSING_ACCOUNT_SUFFIX',
+      errorMessage: 'CBE needs the last 8 digits',
+    });
+    expect(rows).toHaveLength(0);
+    expect(charge).not.toHaveBeenCalled();
+  });
+});
+
+describe('checking a confirmed payment again', () => {
+  const input = { provider: 'CBE', reference: 'FT26364F1GTC', accountSuffix: '12345678' };
+  const paid = { verified: true, status: 'VERIFIED', amount: 50, currency: 'ETB', raw: {} };
+
+  it('keeps the confirmed record when the new check fails', async () => {
+    verify.mockReset().mockResolvedValueOnce(paid);
+    await verifyTransaction('u1', input, { apiKeyId: 'key1' });
+    verify.mockResolvedValueOnce({ verified: false, status: 'FAILED', currency: 'ETB' });
+    const again = await verifyTransaction('u2', { ...input, accountSuffix: '00000000' });
+    expect(again.verified).toBe(false);
+    expect(again.amount).toBeNull();
+    expect(rows[0]).toMatchObject({ status: 'VERIFIED', amount: 50 });
+  });
+
+  it("does not put another account's API key on the record", async () => {
+    verify.mockReset().mockResolvedValue(paid);
+    await verifyTransaction('u1', input, { apiKeyId: 'key1' });
+    await verifyTransaction('u2', input, { apiKeyId: 'key2' });
+    expect(rows[0]).toMatchObject({ userId: 'u1', apiKeyId: 'key1' });
+  });
+});
+
+describe('a full account number instead of the last digits', () => {
+  it.each([
+    ['CBE', '1000059984592', '59984592'],
+    ['CBE', '1000 0599 84592', '59984592'],
+    ['BOA', '123456789', '56789'],
+  ])('%s cuts %s to %s', async (provider, accountSuffix, expected) => {
+    verify.mockReset().mockResolvedValue({ verified: false, status: 'FAILED', currency: 'ETB' });
+    const input = verifySchema.parse({ provider, reference: 'FT26364D14SZ', accountSuffix });
+    await verifyTransaction('u1', input);
+    expect(verify).toHaveBeenCalledWith(expect.objectContaining({ accountSuffix: expected }));
+  });
+});

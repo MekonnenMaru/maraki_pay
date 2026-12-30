@@ -96,7 +96,14 @@ async function verifyLegacyCbe(reference: string, suffix: string): Promise<Provi
       verified: false,
       status: VerificationStatus.FAILED,
       currency: 'ETB',
-      raw: { provider: 'CBE', reference, error: 'RECEIPT_FETCH_FAILED' },
+      raw: {
+        provider: 'CBE',
+        reference,
+        error: 'RECEIPT_FETCH_FAILED',
+        // CBE answers wrong digits and its own outage the same way.
+        message:
+          "CBE did not return this receipt. Check the FT number and the receiver's account number, or use the mbreciept.cbe.com.et receipt link instead.",
+      },
     };
   }
 
@@ -171,7 +178,7 @@ export const cbeProvider: PaymentProviderAdapter = {
           provider: 'CBE',
           reference,
           error: 'MISSING_ACCOUNT_SUFFIX',
-          message: 'CBE legacy receipts require accountSuffix (last 8 digits of account).',
+          message: "With an FT number, CBE also needs the receiver's account number, or its last 8 digits (accountSuffix). A CBE receipt link works without them.",
         },
       };
     }

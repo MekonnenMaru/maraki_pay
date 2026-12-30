@@ -20,7 +20,7 @@ Send `x-api-key` from your server. The written reference is at `/docs`.
 
 | Endpoint | Bank |
 |----------|------|
-| `POST /verify-cbe` | CBE. FT number also needs `accountSuffix` (last 8 digits). |
+| `POST /verify-cbe` | CBE. FT number also needs `accountSuffix` (receiver's account number, or its last 8 digits). |
 | `POST /verify-telebirr` | Telebirr. `reference` is the 10-character code. `phoneNumber` is optional. |
 | `POST /verify-dashen` | Dashen |
 | `POST /verify-abyssinia` | Bank of Abyssinia. Also send `accountSuffix` (last 5 digits). |

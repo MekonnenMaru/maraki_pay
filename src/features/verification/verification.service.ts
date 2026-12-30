@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import {
   Prisma,
   VerificationAttemptStatus,
@@ -189,6 +190,14 @@ async function assertQuota(userId: string) {
   return user;
 }
 
+/** Bank errors that mean the caller left out a field, so the bank was never asked. */
+const MISSING_FIELD_ERRORS = ['MISSING_ACCOUNT_SUFFIX', 'MISSING_PHONE_NUMBER'];
+
+/** Verification. True when the check could not run because a field was left out. */
+export function isMissingField(result: { rawResponse?: Record<string, unknown> }): boolean {
+  return MISSING_FIELD_ERRORS.includes(String(result.rawResponse?.error));
+}
+
 /** Verification. Checks one payment, applies quota and risk, and stores the result. */
 export async function verifyTransaction(
   userId: string,
@@ -246,6 +255,27 @@ export async function verifyTransaction(
     };
   }
 
+  // Nothing was checked, so nothing is charged or logged.
+  const missing = String(result.raw?.error);
+  if (MISSING_FIELD_ERRORS.includes(missing)) {
+    return formatVerification({
+      requestId: crypto.randomUUID(),
+      status: VerificationStatus.FAILED,
+      provider,
+      reference,
+      amount: null,
+      currency: 'ETB',
+      sender: null,
+      receiver: null,
+      transactionDate: null,
+      riskScore: null,
+      riskFlags: [],
+      errorCode: missing,
+      errorMessage: String(result.raw?.message ?? 'This bank needs another field.'),
+      rawResponse: result.raw,
+    });
+  }
+
   // Store CBE links under the FT number, so a link and an FT number count as one payment.
   let storedReference = reference;
   if (isCbeLink) {
@@ -296,12 +326,24 @@ export async function verifyTransaction(
     responseTimeMs,
     apiKeyId: context.apiKeyId ?? null,
   };
+  // A wrong digit or a bank outage must not erase a payment that was already confirmed.
+  // The attempt is still logged, and the caller still gets the live answer.
+  const keepConfirmed = existing?.status === VerificationStatus.VERIFIED && !verified;
 
   const record = await prisma.$transaction(async (tx) => {
-    const saved = existing
+    const saved = existing && keepConfirmed
+      ? { ...existing, ...verificationData }
+      : existing
       ? await tx.verification.update({
           where: { id: existing.id },
-          data: { ...verificationData, reference: storedReference },
+          data: {
+            ...verificationData,
+            reference: storedReference,
+            // The record belongs to whoever checked it first.
+            ...(recheckSameUser
+              ? {}
+              : { apiKeyId: existing.apiKeyId, merchantAccount: existing.merchantAccount }),
+          },
           include: { provider: true },
         })
       : await tx.verification.create({

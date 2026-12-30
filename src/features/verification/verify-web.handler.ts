@@ -3,7 +3,7 @@ import { AppError } from '../../shared/utils/errors';
 import { getRequestMeta } from '../../shared/utils/requestMeta';
 import { listProvidersFromDb } from '../providers/provider.service';
 import { verifySchema } from './verification.schema';
-import { verifyTransaction } from './verification.service';
+import { isMissingField, verifyTransaction } from './verification.service';
 
 /** Pages. Whether the verify form expects JSON (AJAX). */
 export function verifyWantsJson(req: Request): boolean {
@@ -23,6 +23,8 @@ function parseVerifyBody(req: Request) {
     sender: req.body.sender || undefined,
     receiver: req.body.receiver || undefined,
     merchantAccount: req.body.merchantAccount || undefined,
+    accountSuffix: req.body.accountSuffix || undefined,
+    phoneNumber: req.body.phoneNumber || undefined,
   };
 }
 
@@ -37,12 +39,16 @@ export async function executeWebVerify(req: Request, endpoint: string) {
   }
 
   const meta = getRequestMeta(req);
-  return verifyTransaction(req.user!.id, parsed.data, {
+  const result = await verifyTransaction(req.user!.id, parsed.data, {
     endpoint,
     method: 'POST',
     ipAddress: meta.ipAddress,
     userAgent: meta.userAgent,
   });
+  if (isMissingField(result)) {
+    throw new AppError(result.errorMessage!, 400, result.errorCode!);
+  }
+  return result;
 }
 
 /** Pages. Active banks for the verify dropdown. */
