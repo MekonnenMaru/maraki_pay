@@ -1,9 +1,10 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { User, UserRole } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { env } from '../../config/env';
-import { UnauthorizedError } from '../../shared/utils/errors';
+import { AppError, UnauthorizedError } from '../../shared/utils/errors';
 import { getDefaultPlan } from '../catalog/catalog.service';
 import { assertRegistrationOpen } from '../platform/platform.service';
 import { LoginInput, RegisterInput } from './auth.schema';
@@ -59,6 +60,46 @@ export async function loginUser(input: LoginInput) {
     throw new UnauthorizedError('Account is suspended. Contact support.');
   }
 
+  return { user: sanitizeUser(user), token: signToken(user) };
+}
+
+/** Auth. Google account details, already checked by `readGoogleProfile`. */
+export type GoogleProfile = { sub: string; email: string; name: string };
+
+/** Auth. Signs in with Google, and creates a free-plan account the first time. */
+export async function signInWithGoogle(profile: GoogleProfile) {
+  const identity = await prisma.authIdentity.findUnique({
+    where: { provider_providerUserId: { provider: 'GOOGLE', providerUserId: profile.sub } },
+    include: { user: true },
+  });
+  if (identity) {
+    if (!identity.user.isActive) {
+      throw new UnauthorizedError('Account is suspended. Contact support.');
+    }
+    return { user: sanitizeUser(identity.user), token: signToken(identity.user) };
+  }
+
+  // Sign-up never proves who owns an email, so a matching address is not enough to link accounts:
+  // whoever registered it first would keep password access to the Google user's account.
+  const existing = await prisma.user.findUnique({ where: { email: profile.email } });
+  if (existing) {
+    throw new AppError('This email already has a password. Sign in with your password instead.', 409);
+  }
+
+  await assertRegistrationOpen();
+  const defaultPlan = await getDefaultPlan();
+  const user = await prisma.user.create({
+    data: {
+      name: profile.name,
+      email: profile.email,
+      // Nobody knows this password, so the account opens only through Google.
+      passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
+      plan: defaultPlan.code,
+      monthlyLimit: defaultPlan.monthlyLimit,
+      credits: defaultPlan.monthlyLimit,
+      authIdentities: { create: { provider: 'GOOGLE', providerUserId: profile.sub } },
+    },
+  });
   return { user: sanitizeUser(user), token: signToken(user) };
 }
 

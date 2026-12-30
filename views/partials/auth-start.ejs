@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> | Maraki Pay</title>
+  <link rel="icon" href="/img/brand/maraki-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/img/brand/maraki-logo-full.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+  <%# Static files are cached for 7 days. Raise v when auth.css or auth.js changes. %>
+  <link rel="stylesheet" href="/css/auth.css?v=1">
+  <script nonce="<%= cspNonce %>">
+    (function () {
+      var saved = localStorage.getItem('vp-theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+</head>
+<body class="auth-page">
+  <aside class="auth-aside">
+    <a href="/" class="auth-brand"><%- include('brand-icon') %><span>Maraki Pay</span></a>
+
+    <div class="auth-pitch">
+      <p class="auth-headline">Know the payment is real before you deliver.</p>
+      <figure class="auth-receipt">
+        <figcaption>Example check</figcaption>
+        <div class="auth-receipt-top">
+          <span class="auth-receipt-amount">1,250.75 <small>ETB</small></span>
+          <span class="auth-receipt-status">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>
+            Verified
+          </span>
+        </div>
+        <dl>
+          <div><dt>Bank</dt><dd>Commercial Bank of Ethiopia</dd></div>
+          <div><dt>Reference</dt><dd>FT1234567890</dd></div>
+          <div><dt>Receiver</dt><dd>1****5566</dd></div>
+        </dl>
+      </figure>
+    </div>
+
+    <div class="auth-banks">
+      <p>Works with</p>
+      <ul>
+        <% banks.forEach(function (bank) { if (!bank.logoUrl) return; %>
+          <li><img src="<%= bank.logoUrl %>" alt="<%= bank.name %>" title="<%= bank.name %>" width="28" height="28"></li>
+        <% }); %>
+      </ul>
+    </div>
+  </aside>
+
+  <div class="auth-main">
+    <header class="auth-top">
+      <a href="/" class="auth-brand auth-brand-small"><%- include('brand-icon') %><span>Maraki Pay</span></a>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+    </header>
+    <main class="auth-form">

@@ -34,6 +34,8 @@ import {
 import { getUsageAnalytics } from '../usage/usage.service';
 import { listProvidersFromDb } from '../providers/provider.service';
 import { attachProviderLogos } from '../providers/provider-logos';
+import { loginSchema, registerSchema } from '../auth/auth.schema';
+import { renderLogin, renderRegister, setSessionCookie } from '../auth/auth.pages';
 import { getRadarStatus, updateRadarSettings } from '../radar/radar.service';
 import {
   listPlans,
@@ -114,51 +116,58 @@ export async function home(req: Request, res: Response) {
   });
 }
 
+function signedInHome(req: Request): string | null {
+  if (!req.user?.isActive) return null;
+  return req.user.role === 'ADMIN' ? '/admin' : '/dashboard';
+}
+
+function typedValues(req: Request) {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  return { name: text(req.body.name), email: text(req.body.email) };
+}
+
 /** Pages. Sign-in form. */
-export function loginPage(_req: Request, res: Response) {
-  res.render('pages/login', { title: 'Login', error: null, user: null });
+export function loginPage(req: Request, res: Response) {
+  const home = signedInHome(req);
+  if (home) return res.redirect(home);
+  return renderLogin(res);
 }
 
 /** Pages. Create-account form. */
-export async function registerPage(_req: Request, res: Response) {
-  const { getPlatformSettings } = await import('../platform/platform.service');
-  const platform = await getPlatformSettings();
-  res.render('pages/register', {
-    title: 'Register',
-    error: null,
-    user: null,
-    registrationEnabled: platform.registrationEnabled,
-    registrationMessage: platform.registrationDisabledMessage,
-  });
+export async function registerPage(req: Request, res: Response) {
+  const home = signedInHome(req);
+  if (home) return res.redirect(home);
+  return renderRegister(res);
 }
 
 /** Pages. Signs in and opens the dashboard. */
 export async function loginAction(req: Request, res: Response) {
   try {
-    const result = await loginUser(req.body);
-    res.cookie('token', result.token, { httpOnly: true, sameSite: 'lax', maxAge: 7 * 86400000 });
+    const result = await loginUser(loginSchema.parse(req.body));
+    setSessionCookie(res, result.token);
     res.redirect(result.user.role === 'ADMIN' ? '/admin' : '/dashboard');
   } catch {
-    res.render('pages/login', { title: 'Login', error: 'Invalid email or password', user: null });
+    renderLogin(res, { status: 401, error: 'Invalid email or password', values: typedValues(req) });
   }
 }
 
 /** Pages. Creates an account and signs in. */
 export async function registerAction(req: Request, res: Response) {
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) {
+    const error = parsed.error.errors[0]?.message ?? 'Check the form and try again.';
+    return renderRegister(res, { status: 400, error, values: typedValues(req) });
+  }
   try {
-    const result = await registerUser(req.body);
-    res.cookie('token', result.token, { httpOnly: true, sameSite: 'lax', maxAge: 7 * 86400000 });
-    res.redirect('/dashboard');
+    const result = await registerUser(parsed.data);
+    setSessionCookie(res, result.token);
+    return res.redirect('/dashboard');
   } catch (err) {
-    const message = err instanceof AppError ? err.message : 'Registration failed';
-    const { getPlatformSettings } = await import('../platform/platform.service');
-    const platform = await getPlatformSettings();
-    res.render('pages/register', {
-      title: 'Register',
-      error: message,
-      user: null,
-      registrationEnabled: platform.registrationEnabled,
-      registrationMessage: platform.registrationDisabledMessage,
+    const known = err instanceof AppError;
+    return renderRegister(res, {
+      status: known ? err.statusCode : 500,
+      error: known ? err.message : 'Registration failed',
+      values: typedValues(req),
     });
   }
 }
