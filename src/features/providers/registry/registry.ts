@@ -7,6 +7,7 @@ import { boaProvider } from '../boa/boa.adapter';
 import { resolveBoaSuffix } from '../boa/boa.parser';
 import { awashProvider } from '../awash/awash.adapter';
 import { mpesaProvider } from '../mpesa/mpesa.adapter';
+import { hasMpesaLink } from '../mpesa/mpesa.parser';
 
 const adapters = [
   cbeProvider,
@@ -84,6 +85,7 @@ export function detectProvider(
   const ref = reference.trim();
   const hints: ProviderMatchHints = { ...options, suffix, accountSuffix: suffix || options.accountSuffix };
 
+  if (hasMpesaLink(ref)) return 'mpesa';
   if (awashProvider.matches(ref, hints)) return 'awash';
   if (dashenProvider.matches(ref, hints)) return 'dashen';
   if (cbeProvider.matches(ref, hints)) {
@@ -124,6 +126,9 @@ export function prepareDirectReference(raw: string, provider?: string): string {
     }
     return trimmed;
   }
+
+  // Keep the link: it is what tells M-Pesa apart from Telebirr.
+  if (hasMpesaLink(trimmed)) return trimmed;
 
   const extracted = telebirrProvider.extractReference?.(trimmed);
   return extracted ?? trimmed;

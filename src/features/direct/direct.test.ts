@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { toDirectSuccessResponse, toDirectErrorResponse } from './direct.service';
+import { describe, it, expect, vi } from 'vitest';
+
+const { verifyTransaction } = vi.hoisted(() => ({ verifyTransaction: vi.fn() }));
+vi.mock('../verification/verification.service', () => ({ verifyTransaction }));
+
+import { toDirectSuccessResponse, toDirectErrorResponse, verifyDirect } from './direct.service';
 import { VerificationStatus } from '@prisma/client';
 
 describe('direct routes', () => {
@@ -30,6 +34,28 @@ describe('direct routes', () => {
     });
     expect(body.receiverName).toBeNull();
     expect(body.creditedPartyName).toBeNull();
+  });
+
+  it.each(['mpesa', 'cbe'] as const)('returns names and accounts in their own fields for %s', async (provider) => {
+    const name = provider === 'cbe' ? 'creditedPartyName' : 'receiverName';
+    verifyTransaction.mockResolvedValue({
+      verified: true,
+      reference: 'ULU12ABCDE',
+      amount: 100,
+      currency: 'ETB',
+      sender: 'Abebe Kebede',
+      receiver: '251700000000',
+      rawResponse: { [name]: 'Sara Alemu', payerAccount: '251711000000' },
+    });
+    const { status, body } = await verifyDirect('u1', { reference: 'ULU12ABCDE', provider });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      senderName: 'Abebe Kebede',
+      senderAccount: '251711000000',
+      receiverName: 'Sara Alemu',
+      creditedPartyName: 'Sara Alemu',
+      receiverAccount: '251700000000',
+    });
   });
 
   it('builds flat error response', () => {

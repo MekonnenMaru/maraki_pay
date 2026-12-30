@@ -17,6 +17,12 @@ export const mpesaProvider: PaymentProviderAdapter = {
   matches(reference: string) {
     return isMpesaReference(reference);
   },
+  extractReference(reference: string) {
+    return extractMpesaReference(reference);
+  },
+  normalizeReference(reference: string) {
+    return extractMpesaReference(reference) ?? reference.trim().toUpperCase();
+  },
   async verify(input: VerificationInput): Promise<ProviderResult> {
     const reference = extractMpesaReference(input.reference);
     if (!reference || !isMpesaReference(input.reference)) {

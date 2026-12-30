@@ -34,6 +34,11 @@ function resolveProviderKey(input: DirectVerifyInput): string {
   });
 }
 
+/** First filled-in text among these raw receipt fields. Banks name the same thing differently. */
+function rawText(raw: ProviderResult['raw'], ...keys: string[]): string | undefined {
+  return keys.map((key) => raw?.[key]).find((value): value is string => typeof value === 'string' && value !== '');
+}
+
 /** Direct routes. Flat success JSON. No `data` wrapper. */
 export function toDirectSuccessResponse(
   providerKey: string,
@@ -55,6 +60,7 @@ export function toDirectSuccessResponse(
     currency: result.currency,
     senderName: result.sender,
     payerName: result.sender,
+    senderAccount: rawText(result.raw, 'senderAccount', 'payerAccount') ?? null,
     receiverName,
     creditedPartyName: receiverName,
     creditedPartyAccountNo: receiverAccount,
@@ -157,9 +163,7 @@ export async function verifyDirect(
       sender: result.sender ?? undefined,
       receiver: result.receiver ?? undefined,
       receiverName:
-        (typeof result.rawResponse?.creditedPartyName === 'string'
-          ? result.rawResponse.creditedPartyName
-          : undefined) ?? result.receiver ?? undefined,
+        rawText(result.rawResponse, 'creditedPartyName', 'receiverName') ?? result.receiver ?? undefined,
       transactionDate: result.transactionDate ? new Date(result.transactionDate) : undefined,
       raw: result.rawResponse ?? undefined,
     });
