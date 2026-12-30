@@ -288,8 +288,6 @@ export async function verifyTransaction(
       await assertQuota(userId);
     }
   }
-  const isRecheck = Boolean(existing);
-  const recheckSameUser = existing?.userId === userId;
 
   const risk = runRiskChecks(result, input);
   const verified = Boolean(result.verified) && risk.score < 50;
@@ -326,11 +324,11 @@ export async function verifyTransaction(
     responseTimeMs,
     apiKeyId: context.apiKeyId ?? null,
   };
-  // A wrong digit or a bank outage must not erase a payment that was already confirmed.
-  // The attempt is still logged, and the caller still gets the live answer.
-  const keepConfirmed = existing?.status === VerificationStatus.VERIFIED && !verified;
 
-  const record = await prisma.$transaction(async (tx) => {
+  const save = () => prisma.$transaction(async (tx) => {
+    // A wrong digit or a bank outage must not erase a payment that was already confirmed.
+    // The attempt is still logged, and the caller still gets the live answer.
+    const keepConfirmed = existing?.status === VerificationStatus.VERIFIED && !verified;
     const saved = existing && keepConfirmed
       ? { ...existing, ...verificationData }
       : existing
@@ -340,7 +338,7 @@ export async function verifyTransaction(
             ...verificationData,
             reference: storedReference,
             // The record belongs to whoever checked it first.
-            ...(recheckSameUser
+            ...(existing.userId === userId
               ? {}
               : { apiKeyId: existing.apiKeyId, merchantAccount: existing.merchantAccount }),
           },
@@ -373,7 +371,19 @@ export async function verifyTransaction(
     return saved;
   });
 
-  if (!context.billing && !isRecheck) {
+  let record: Awaited<ReturnType<typeof save>>;
+  try {
+    record = await save();
+  } catch (err) {
+    const isTaken = err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
+    if (!isTaken || existing) throw err;
+    // Another request for the same payment saved it first, so this one is a repeat.
+    existing = await findByReference(storedReference);
+    if (!existing) throw err;
+    record = await save();
+  }
+
+  if (!context.billing && !existing) {
     await applyCreditChange({
       userId,
       amount: -1,
@@ -399,7 +409,7 @@ export async function verifyTransaction(
   const formatted = formatVerification(record) as VerifyResult;
 
   if (existing) {
-    const meta = buildRecheckWarning(existing, { sameUser: recheckSameUser });
+    const meta = buildRecheckWarning(existing, { sameUser: existing.userId === userId });
     formatted.previouslyVerified = true;
     formatted.firstVerifiedAt = meta.firstVerifiedAt;
     formatted.warning = meta.warning;

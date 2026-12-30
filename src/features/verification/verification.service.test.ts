@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = { id: string; userId: string; reference: string; createdAt: Date } & Record<string, unknown>;
@@ -21,6 +22,9 @@ vi.mock('../../config/database', () => ({
       run({
         verification: {
           create: async ({ data }: { data: Row }) => {
+            if (rows.some((row) => row.reference === data.reference)) {
+              throw new Prisma.PrismaClientKnownRequestError('taken', { code: 'P2002', clientVersion: 'test' });
+            }
             const row = { ...data, id: `v${rows.length + 1}`, createdAt: new Date() };
             rows.push(row);
             return row;
@@ -181,5 +185,17 @@ describe('a full account number instead of the last digits', () => {
     const input = verifySchema.parse({ provider, reference: 'FT26364D14SZ', accountSuffix });
     await verifyTransaction('u1', input);
     expect(verify).toHaveBeenCalledWith(expect.objectContaining({ accountSuffix: expected }));
+  });
+});
+
+describe('the same new payment sent several times at once', () => {
+  it('saves and charges once, and marks the others as repeats', async () => {
+    verify.mockReset().mockResolvedValue({ verified: true, status: 'VERIFIED', amount: 50, currency: 'ETB', raw: {} });
+    const input = { provider: 'MPESA', reference: 'ULU12ABCDE' };
+    const results = await Promise.all([1, 2, 3].map(() => verifyTransaction('u1', input)));
+    expect(results.every((r) => r.verified)).toBe(true);
+    expect(results.filter((r) => r.previouslyVerified)).toHaveLength(2);
+    expect(rows).toHaveLength(1);
+    expect(charge).toHaveBeenCalledTimes(1);
   });
 });
