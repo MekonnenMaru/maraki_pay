@@ -1,12 +1,33 @@
 import { Prisma, VerificationStatus } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError } from '../../shared/utils/errors';
-import { getProviderAdapter, normalizeProviderReference } from '../providers/registry/registry';
+import {
+  getProviderAdapter,
+  normalizeProviderCode,
+  normalizeProviderReference,
+} from '../providers/registry/registry';
+import { resolveCbeFtNumber } from '../providers/cbe/cbe.adapter';
+import { extractNewCbeToken } from '../providers/cbe/cbe.reference';
 import { getActiveProviderByCode } from '../providers/provider.service';
 
 /** Billing. Reference stored for a subscription or pack payment. */
 export function normalizeBillingReference(providerCode: string, rawReference: string): string {
   return normalizeProviderReference(providerCode, rawReference);
+}
+
+/** Billing. True for a CBE receipt link whose FT number is not known yet. */
+export function isUnresolvedCbeLink(providerCode: string, reference: string): boolean {
+  return normalizeProviderCode(providerCode) === 'CBE' && extractNewCbeToken(reference) != null;
+}
+
+/** Billing. Reference to store. A CBE link becomes its FT number, so one transfer cannot pay two orders. */
+export async function resolveBillingReference(
+  providerCode: string,
+  rawReference: string,
+): Promise<string> {
+  const reference = normalizeBillingReference(providerCode, rawReference);
+  if (!isUnresolvedCbeLink(providerCode, reference)) return reference;
+  return (await resolveCbeFtNumber(reference)) ?? reference;
 }
 
 /** Billing. Account number with spaces removed, for receiver comparison. */
@@ -25,6 +46,14 @@ function accountsMatch(expected: string, actual: string | null | undefined): boo
   if (e.length >= 8 && a.endsWith(e.slice(-8))) return true;
   if (a.length >= 8 && e.endsWith(a.slice(-8))) return true;
   return false;
+}
+
+/** Billing. Compares the visible digits of a masked account such as `1****1157`. */
+export function maskedAccountMatches(expected: string, masked: string | null | undefined): boolean {
+  const match = normalizeBillingAccount(masked).match(/^(\d*)\*+(\d{4,})$/);
+  if (!match) return false;
+  const digits = expected.replace(/\D/g, '');
+  return digits.startsWith(match[1] ?? '') && digits.endsWith(match[2] ?? '');
 }
 
 function amountMatchesOrder(orderAmountEtb: number, paidAmount: number | undefined): boolean {
@@ -85,7 +114,14 @@ export async function verifyPaymentForBilling(input: BillingVerifyInput): Promis
   if (!amountMatchesOrder(input.amountEtb, adapterResult.amount)) {
     riskFlags.push('AMOUNT_MISMATCH');
   }
-  if (input.receiverAccount && !accountsMatch(input.receiverAccount, adapterResult.receiver)) {
+  // CBE masks the receiver. Its PDF receipt opens only with the right 8 account digits, and those are
+  // ours here, so the visible digits are enough. A masked account alone would not be.
+  const openedWithOurAccount =
+    adapterResult.raw?.source === 'cbe_legacy_pdf' && input.accountSuffix?.length === 8;
+  const receiverMatches =
+    accountsMatch(input.receiverAccount, adapterResult.receiver) ||
+    (openedWithOurAccount && maskedAccountMatches(input.receiverAccount, adapterResult.receiver));
+  if (input.receiverAccount && !receiverMatches) {
     riskFlags.push('RECEIVER_MISMATCH');
   }
 

@@ -6,6 +6,7 @@ import {
   extractCbeReference,
   extractLegacyCbeUrlData,
   extractNewCbeToken,
+  isCbeFtNumber,
   isCbeReference,
   resolveCbeSuffix,
 } from './cbe.reference';
@@ -48,7 +49,13 @@ async function verifyNewCbe(token: string): Promise<ProviderResult> {
       verified: false,
       status: VerificationStatus.FAILED,
       currency: 'ETB',
-      raw: { provider: 'CBE', reference: token, error: 'RECEIPT_FETCH_FAILED' },
+      raw: {
+        provider: 'CBE',
+        reference: token,
+        error: 'RECEIPT_FETCH_FAILED',
+        // CBE answers an unknown link and its own outage with the same 502.
+        message: 'CBE did not return this receipt. Check the link, or try again in a few minutes.',
+      },
     };
   }
 
@@ -72,6 +79,13 @@ async function verifyNewCbe(token: string): Promise<ProviderResult> {
   }
 
   return toResult(receipt, 'cbe_json_api');
+}
+
+/** CBE. FT number behind a receipt link, or null when CBE does not confirm a completed transfer. */
+export async function resolveCbeFtNumber(token: string): Promise<string | null> {
+  const result = await verifyNewCbe(token);
+  const reference = result.raw?.reference;
+  return result.verified && isCbeFtNumber(reference) ? reference : null;
 }
 
 async function verifyLegacyCbe(reference: string, suffix: string): Promise<ProviderResult> {

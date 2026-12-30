@@ -7,7 +7,7 @@ import { prisma } from '../../config/database';
 import { AppError, ForbiddenError } from '../../shared/utils/errors';
 import { getProviderAdapter, normalizeProviderReference } from '../providers/registry/registry';
 import { extractBoaReference, resolveBoaSuffix } from '../providers/boa/boa.parser';
-import { resolveCbeSuffix } from '../providers/cbe/cbe.reference';
+import { extractNewCbeToken, isCbeFtNumber, resolveCbeSuffix } from '../providers/cbe/cbe.reference';
 import { getActiveProviderByCode } from '../providers/provider.service';
 import { applyCreditChange, getPurchasedTopUpThisMonth } from '../credits/credit.service';
 import { ensureActiveSubscription } from '../subscription/subscription.service';
@@ -209,15 +209,16 @@ export async function verifyTransaction(
   if (provider.code === 'CBE') linkSuffix = resolveCbeSuffix(input.reference, inputSuffix);
   const startedAt = Date.now();
 
-  const existing = await prisma.verification.findUnique({
-    where: { providerId_reference: { providerId: provider.id, reference } },
-    include: { provider: true },
-  });
+  const findByReference = (value: string) =>
+    prisma.verification.findUnique({
+      where: { providerId_reference: { providerId: provider.id, reference: value } },
+      include: { provider: true },
+    });
+  let existing = await findByReference(reference);
 
-  const isRecheck = Boolean(existing);
-  const recheckSameUser = existing?.userId === userId;
-
-  if (!context.billing && !isRecheck) {
+  // A CBE receipt link hides its FT number until CBE answers, so its quota check waits until then.
+  const isCbeLink = provider.code === 'CBE' && extractNewCbeToken(reference) != null;
+  if (!context.billing && !existing && !isCbeLink) {
     await assertQuota(userId);
   }
 
@@ -244,6 +245,21 @@ export async function verifyTransaction(
       currency: 'ETB',
     };
   }
+
+  // Store CBE links under the FT number, so a link and an FT number count as one payment.
+  let storedReference = reference;
+  if (isCbeLink) {
+    const ftNumber = result.raw?.reference;
+    if (isCbeFtNumber(ftNumber)) {
+      storedReference = ftNumber;
+      existing = (await findByReference(ftNumber)) ?? existing;
+    }
+    if (!context.billing && !existing) {
+      await assertQuota(userId);
+    }
+  }
+  const isRecheck = Boolean(existing);
+  const recheckSameUser = existing?.userId === userId;
 
   const risk = runRiskChecks(result, input);
   const verified = Boolean(result.verified) && risk.score < 50;
@@ -285,14 +301,14 @@ export async function verifyTransaction(
     const saved = existing
       ? await tx.verification.update({
           where: { id: existing.id },
-          data: verificationData,
+          data: { ...verificationData, reference: storedReference },
           include: { provider: true },
         })
       : await tx.verification.create({
           data: {
             userId,
             providerId: provider.id,
-            reference,
+            reference: storedReference,
             ...verificationData,
           },
           include: { provider: true },

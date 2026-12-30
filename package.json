@@ -12,6 +12,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:setup": "npm run db && npm run db:seed",
     "db:migrate": "prisma migrate dev",
+    "db:cbe-links": "tsx src/scripts/cbe-link-references.ts",
     "db:studio": "prisma studio",
     "db:push": "npm run db",
     "db:generate": "prisma generate",

@@ -29,6 +29,11 @@ export function extractLegacyCbeUrlData(
   return { reference: match[1].toUpperCase(), suffix: match[2] };
 }
 
+/** CBE. True for a bare FT number, the one id both kinds of receipt share. */
+export function isCbeFtNumber(value: unknown): value is string {
+  return typeof value === 'string' && LEGACY_CBE_REFERENCE_REGEX.test(value);
+}
+
 /** CBE. FT number, receipt token, or the id inside a CBE link. */
 export function extractCbeReference(input: string): string | null {
   const trimmed = input.trim();
