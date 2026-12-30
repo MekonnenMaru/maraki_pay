@@ -898,9 +898,26 @@
 
   restoreVerifyFormDraft();
 
+  // Some banks need one more field. Show it only for that bank.
+  function syncVerifyExtras() {
+    const bank = verifyProvider ? verifyProvider.value.toUpperCase() : '';
+    const bareFt = /^\s*FT[A-Z0-9]{10}\s*$/i.test(verifyReference ? verifyReference.value : '');
+    document.querySelectorAll('[data-verify-extra]').forEach(function (group) {
+      const show = group.dataset.verifyExtra === bank;
+      const input = group.querySelector('input');
+      group.hidden = !show;
+      input.disabled = !show;
+      input.required = show && bareFt;
+    });
+  }
+
+  syncVerifyExtras();
+
   if (verifyForm) {
     verifyForm.addEventListener('input', saveVerifyFormDraft);
     verifyForm.addEventListener('change', saveVerifyFormDraft);
+    verifyForm.addEventListener('input', syncVerifyExtras);
+    verifyForm.addEventListener('change', syncVerifyExtras);
   }
 
   function escapeHtml(value) {
@@ -986,6 +1003,10 @@
     const receiver = String(formData.get('receiver') || '').trim();
     if (sender) payload.sender = sender;
     if (receiver) payload.receiver = receiver;
+    ['accountSuffix', 'phoneNumber'].forEach(function (name) {
+      const value = String(formData.get(name) || '').trim();
+      if (value) payload[name] = value;
+    });
 
     saveVerifyFormDraft();
 

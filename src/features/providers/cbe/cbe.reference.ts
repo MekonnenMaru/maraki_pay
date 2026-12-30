@@ -58,5 +58,5 @@ export function resolveCbeSuffix(input: string, accountSuffix?: string): string 
   const legacy = extractLegacyCbeUrlData(input);
   if (legacy?.suffix) return legacy.suffix;
   const suffix = String(accountSuffix ?? '').replace(/\D/g, '');
-  return suffix.length >= 8 ? suffix.slice(-8) : suffix || null;
+  return suffix.length >= 8 ? suffix.slice(-8) : null;
 }
