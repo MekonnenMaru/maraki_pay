@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import net from 'node:net';
+import tls from 'node:tls';
 import { env } from '../config/env';
 import { isMailEnabled, sendMail } from '../shared/mail/mailer';
 
@@ -17,6 +18,26 @@ function answers(port: number): Promise<boolean> {
   });
 }
 
+/** Prints the certificate the mail server shows on port 465. */
+function showCertificate(): Promise<void> {
+  return new Promise((resolve) => {
+    // Only reads the certificate. Nothing is sent on this connection.
+    const socket = tls.connect({ host: env.SMTP_HOST, port: 465, servername: env.SMTP_HOST, rejectUnauthorized: false });
+    const done = () => {
+      socket.destroy();
+      resolve();
+    };
+    socket.setTimeout(8000, done);
+    socket.once('error', done);
+    socket.once('secureConnect', () => {
+      const cert = socket.getPeerCertificate();
+      console.log(`Certificate: ${cert.subject?.CN}, valid ${cert.valid_from} to ${cert.valid_to}`);
+      console.log(`Fingerprint: ${cert.fingerprint256}`);
+      done();
+    });
+  });
+}
+
 async function main() {
   if (!isMailEnabled()) {
     console.error('Email is off. Set SMTP_HOST, SMTP_USER and SMTP_PASSWORD in .env first.');
@@ -27,6 +48,8 @@ async function main() {
   const ports = [465, 587, 25];
   const open = await Promise.all(ports.map(answers));
   ports.forEach((port, i) => console.log(`  port ${port}: ${open[i] ? 'answers' : 'no answer'}`));
+
+  if (open[0]) await showCertificate();
 
   const text = 'This is a test from Maraki Pay. Outgoing email works.';
   await sendMail({ to, subject: 'Maraki Pay test email', text, html: `<p>${text}</p>` });
