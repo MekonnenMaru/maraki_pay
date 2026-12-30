@@ -25,14 +25,14 @@
           <input type="text" name="reference" id="verifyReference" class="input" placeholder="e.g. FT1234567890 or DJK83H32X0" required>
         </div>
         <div class="form-group" data-verify-extra="CBE" hidden>
-          <label for="verifyCbeSuffix">Last 8 digits of the account</label>
-          <input type="text" name="accountSuffix" id="verifyCbeSuffix" class="input" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="12345678" disabled>
-          <p class="form-hint">Needed with an FT number. Pasting the CBE receipt link above is more reliable, and needs no digits.</p>
+          <label for="verifyCbeSuffix">Receiver's account number</label>
+          <input type="text" name="accountSuffix" id="verifyCbeSuffix" class="input" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="1000123456789" disabled>
+          <p class="form-hint">The account that received the money. Enter the full number, or just the last 8 digits. Not needed if you paste the CBE receipt link above, which is more reliable.</p>
         </div>
         <div class="form-group" data-verify-extra="BOA" hidden>
-          <label for="verifyBoaSuffix">Last 5 digits of the account</label>
-          <input type="text" name="accountSuffix" id="verifyBoaSuffix" class="input" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="12345" disabled>
-          <p class="form-hint">Needed with an FT number. Not needed if you paste the slip link.</p>
+          <label for="verifyBoaSuffix">Account number</label>
+          <input type="text" name="accountSuffix" id="verifyBoaSuffix" class="input" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Account number" disabled>
+          <p class="form-hint">Enter the full number, or just the last 5 digits. Not needed if you paste the slip link.</p>
         </div>
         <div class="form-group" data-verify-extra="CBE_BIRR" hidden>
           <label for="verifyBirrPhone">CBE Birr phone number</label>

@@ -170,3 +170,16 @@ describe('checking a confirmed payment again', () => {
     expect(rows[0]).toMatchObject({ userId: 'u1', apiKeyId: 'key1' });
   });
 });
+
+describe('a full account number instead of the last digits', () => {
+  it.each([
+    ['CBE', '1000059984592', '59984592'],
+    ['CBE', '1000 0599 84592', '59984592'],
+    ['BOA', '123456789', '56789'],
+  ])('%s cuts %s to %s', async (provider, accountSuffix, expected) => {
+    verify.mockReset().mockResolvedValue({ verified: false, status: 'FAILED', currency: 'ETB' });
+    const input = verifySchema.parse({ provider, reference: 'FT26364D14SZ', accountSuffix });
+    await verifyTransaction('u1', input);
+    expect(verify).toHaveBeenCalledWith(expect.objectContaining({ accountSuffix: expected }));
+  });
+});
