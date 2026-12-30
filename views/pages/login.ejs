@@ -12,6 +12,7 @@
     <input type="email" id="email" name="email" class="input" value="<%= values.email %>" required autocomplete="email">
   </div>
   <%- include('../partials/auth-password', { autocomplete: 'current-password', hint: '' }) %>
+  <% if (mailEnabled) { %><p class="auth-forgot"><a href="/forgot-password">Forgot password?</a></p><% } %>
   <button type="submit" class="btn auth-submit">Sign in</button>
 </form>
 

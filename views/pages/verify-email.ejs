@@ -1,0 +1,19 @@
+<%- include('../partials/auth-start') %>
+
+<h1>Check your email</h1>
+<p class="auth-sub">We sent a 6-digit code to <strong><%= values.email %></strong>. Enter it to create your account.</p>
+
+<% if (error) { %><div class="alert alert-err" role="alert"><%= error %></div><% } %>
+<% if (sent && !error) { %><div class="alert alert-ok" role="status">We sent a new code. The old one no longer works.</div><% } %>
+
+<form method="POST" action="/register/verify">
+  <%- include('../partials/auth-code') %>
+  <button type="submit" class="btn auth-submit">Create account</button>
+</form>
+
+<form method="POST" action="/register/resend" class="auth-resend">
+  No email? Check your spam folder, or <button type="submit">send a new code</button>.
+</form>
+<p class="auth-resend">Wrong address? <a href="/register">Start again</a></p>
+
+<%- include('../partials/auth-end') %>

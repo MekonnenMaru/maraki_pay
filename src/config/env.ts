@@ -31,6 +31,15 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
 
+  /** Outgoing email. Sign-up codes and password resets turn on when host, user and password are set. */
+  SMTP_HOST: z.string().optional(),
+  /** 465 is encrypted from the start; any other port must upgrade with STARTTLS. */
+  SMTP_PORT: z.coerce.number().default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  /** Sender address. Defaults to SMTP_USER. */
+  MAIL_FROM: z.string().optional(),
+
   /** Express trust proxy hops — required behind nginx/Caddy (set to 1). */
   TRUST_PROXY: z.string().optional(),
 
