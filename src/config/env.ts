@@ -37,6 +37,11 @@ const envSchema = z.object({
   SMTP_PORT: z.coerce.number().default(465),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
+  /**
+   * SHA-256 fingerprint of the mail server's certificate, for a server whose certificate expired.
+   * Only that exact certificate is then accepted. Works with port 465.
+   */
+  SMTP_CERT_FINGERPRINT: z.string().optional(),
   /** Sender address. Defaults to SMTP_USER. */
   MAIL_FROM: z.string().optional(),
 
