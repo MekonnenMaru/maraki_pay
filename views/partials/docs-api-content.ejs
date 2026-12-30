@@ -253,6 +253,7 @@ Content-Type: application/json</code></pre>
 }</code></pre>
   <p class="docs-note">
     A check that does not verify is still HTTP 200. <code>data.verified</code> is false, <code>data.status</code> is <code>NOT_FOUND</code> or <code>FAILED</code>, and <code>errorMessage</code> says why.
+    When the bank gave no usable answer, <code>data.errorCode</code> starts with <code>PROVIDER_</code>, such as <code>PROVIDER_TIMEOUT</code>. Try those again later.
     <code>data</code> also includes <code>rawResponse</code>, the receipt fields from the bank.
     A repeat adds <code>previouslyVerified</code>, <code>firstVerifiedAt</code>, and <code>warning</code>, and it does not spend another credit.
   </p>
@@ -375,7 +376,17 @@ if (payment.amount !== <%= ex.amount %>) {
         <tr>
           <td><code>404</code></td>
           <td>Direct routes: that payment was not found, or it failed the amount or receiver check. v1 does not use 404 for a failed check.</td>
-          <td>Ask the customer to check the reference. If <code>previouslyVerified</code> is set, this reference was checked before.</td>
+          <td>Ask the customer to check the reference. If <code>previouslyVerified</code> is set, this reference was checked before. On direct routes <code>code</code> says why, for example <code>NOT_FOUND</code> or <code>RECEIVER_MISMATCH</code>.</td>
+        </tr>
+        <tr>
+          <td><code>503</code></td>
+          <td>Direct routes only. The bank gave no usable answer, so the payment may still be real. <code>code</code> is <code>PROVIDER_TIMEOUT</code>, <code>PROVIDER_UNREACHABLE</code>, <code>PROVIDER_ACCESS_DENIED</code>, <code>PROVIDER_BUSY</code>, <code>PROVIDER_ERROR</code>, or <code>PROVIDER_BAD_RESPONSE</code>.</td>
+          <td>Do not reject the payment. Keep it pending, try again later, and check it by hand if it keeps failing. A new payment does not spend a credit. CBE also returns <code>PROVIDER_ERROR</code> for a wrong reference.</td>
+        </tr>
+        <tr>
+          <td><code>500</code></td>
+          <td>Something failed on our side.</td>
+          <td>Treat it like <code>503</code>.</td>
         </tr>
         <tr>
           <td><code>429</code></td>
@@ -389,7 +400,24 @@ if (payment.amount !== <%= ex.amount %>) {
   <p class="docs-label">Direct route error</p>
   <pre class="landing-code"><code>{
   "success": false,
-  "error": "Payment could not be verified. Please check your reference and try again."
+  "error": "Payment could not be verified. Please check your reference and try again.",
+  "code": "NOT_FOUND",
+  "verified": false,
+  "needsManualReview": false,
+  "reference": "<%= ex.cbeRef %>",
+  "provider": "cbe"
+}</code></pre>
+
+  <p class="docs-label">Direct route error when the bank does not answer (HTTP 503)</p>
+  <pre class="landing-code"><code>{
+  "success": false,
+  "error": "Telebirr did not answer in time. The payment may still be real: try again later or check it by hand.",
+  "code": "PROVIDER_TIMEOUT",
+  "retryAfter": 60,
+  "verified": false,
+  "needsManualReview": true,
+  "reference": "DJK83H32X0",
+  "provider": "telebirr"
 }</code></pre>
 
   <p class="docs-label">v1 error</p>

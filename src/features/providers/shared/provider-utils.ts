@@ -1,5 +1,9 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 /** Providers. How long a receipt request may run. */
 export const FETCH_TIMEOUT_MS = 20_000;
+/** Providers. Limit for all tries of one request together, so callers get an answer before they give up. */
+const FETCH_TOTAL_MS = 25_000;
 /** Providers. User-Agent sent when fetching a receipt. */
 export const USER_AGENT = 'MarakiPay/1.0 (+https://verify.feresbet.com)';
 
@@ -60,26 +64,63 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function isRetryableHttpStatus(status: number): boolean {
-  return status === 429 || status >= 500;
+/** Providers. Why a bank gave no receipt. `NOT_FOUND` is the bank's own answer; the rest are outages. */
+export type FetchFailure =
+  | 'NOT_FOUND'
+  | 'PROVIDER_TIMEOUT'
+  | 'PROVIDER_UNREACHABLE'
+  | 'PROVIDER_ACCESS_DENIED'
+  | 'PROVIDER_BUSY'
+  | 'PROVIDER_ERROR'
+  | 'PROVIDER_BAD_RESPONSE';
+
+const failureStore = new AsyncLocalStorage<{ failure: FetchFailure | null }>();
+
+/** Providers. Runs a bank check and also reports why its last request failed, or null when it worked. */
+export async function withFetchFailure<T>(run: () => Promise<T>): Promise<{ result: T; failure: FetchFailure | null }> {
+  const store: { failure: FetchFailure | null } = { failure: null };
+  const result = await failureStore.run(store, run);
+  return { result, failure: store.failure };
 }
 
-async function fetchResponse(
+function failureFromStatus(status: number): FetchFailure {
+  if (status === 429) return 'PROVIDER_BUSY';
+  if (status >= 500) return 'PROVIDER_ERROR';
+  if (status === 401 || status === 403 || status === 451) return 'PROVIDER_ACCESS_DENIED';
+  if (status === 408) return 'PROVIDER_TIMEOUT';
+  return 'NOT_FOUND';
+}
+
+function failureFromError(err: unknown): FetchFailure {
+  const { name, cause } = err as { name?: string; cause?: { code?: string } };
+  const isTimeout = name === 'AbortError' || /TIMEOUT|ETIMEDOUT/.test(cause?.code ?? '');
+  return isTimeout ? 'PROVIDER_TIMEOUT' : 'PROVIDER_UNREACHABLE';
+}
+
+const FINAL_FAILURES: FetchFailure[] = ['NOT_FOUND', 'PROVIDER_ACCESS_DENIED'];
+
+async function fetchOnce<T>(
   url: string,
   headers: Record<string, string>,
-): Promise<Response | 'retry' | null> {
+  readBody: (response: Response) => Promise<T | null>,
+  timeoutMs: number,
+): Promise<{ body: T | null; failure: FetchFailure | null }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  // Covers the body too: a bank can send headers and then stall.
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, {
       signal: controller.signal,
       headers: { 'User-Agent': USER_AGENT, ...headers },
     });
-    if (response.ok) return response;
-    if (isRetryableHttpStatus(response.status)) return 'retry';
-    return null;
-  } catch {
-    return 'retry';
+    if (!response.ok) return { body: null, failure: failureFromStatus(response.status) };
+    try {
+      return { body: await readBody(response), failure: null };
+    } catch (err) {
+      return { body: null, failure: controller.signal.aborted ? 'PROVIDER_TIMEOUT' : err instanceof SyntaxError ? 'PROVIDER_BAD_RESPONSE' : failureFromError(err) };
+    }
+  } catch (err) {
+    return { body: null, failure: failureFromError(err) };
   } finally {
     clearTimeout(timer);
   }
@@ -92,26 +133,25 @@ async function withFetchRetries<T>(
 ): Promise<T | null> {
   const maxAttempts = fetchRetryAttempts();
   const baseDelayMs = fetchRetryBaseDelayMs();
+  const deadline = Date.now() + FETCH_TOTAL_MS;
+  let failure: FetchFailure | null = null;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const outcome = await fetchResponse(url, headers);
-    if (outcome === null) return null;
-    if (outcome === 'retry') {
-      if (attempt < maxAttempts - 1) {
-        await sleep(baseDelayMs * (attempt + 1));
-      }
-      continue;
+    const timeoutMs = Math.min(FETCH_TIMEOUT_MS, deadline - Date.now());
+    if (timeoutMs <= 0) break;
+    const outcome = await fetchOnce(url, headers, readBody, timeoutMs);
+    failure = outcome.failure;
+    if (!failure) {
+      const store = failureStore.getStore();
+      if (store) store.failure = null;
+      return outcome.body;
     }
-    try {
-      return await readBody(outcome);
-    } catch {
-      if (attempt < maxAttempts - 1) {
-        await sleep(baseDelayMs * (attempt + 1));
-        continue;
-      }
-      return null;
-    }
+    if (FINAL_FAILURES.includes(failure)) break;
+    if (attempt < maxAttempts - 1) await sleep(baseDelayMs * (attempt + 1));
   }
+
+  const store = failureStore.getStore();
+  if (store) store.failure = failure;
   return null;
 }
 

@@ -2,7 +2,8 @@ import { VerificationStatus } from '@prisma/client';
 import { detectProvider } from '../providers/registry/registry';
 import { ProviderResult } from '../providers/provider.types';
 import { AppError } from '../../shared/utils/errors';
-import { verifyTransaction, VerifyContext } from '../verification/verification.service';
+import { logger } from '../../shared/utils/logger';
+import { isBankOutage, verifyTransaction, VerifyContext } from '../verification/verification.service';
 
 /** Direct routes. Bank key used in the path, or `auto` when the registry should choose. */
 export type DirectProvider =
@@ -92,10 +93,17 @@ export function toDirectSuccessResponse(
 }
 
 /** Direct routes. Flat error JSON: `{ success: false, error }`. */
-export function toDirectErrorResponse(message: string, retryAfter?: number) {
+export function toDirectErrorResponse(message: string, retryAfter?: number, code?: string) {
   const body: Record<string, unknown> = { success: false, error: message };
+  if (code) body.code = code;
   if (retryAfter) body.retryAfter = retryAfter;
   return body;
+}
+
+/** Why a payment was refused, when the bank did answer. */
+function refusalCode(result: { riskFlags: string[]; rawResponse?: Record<string, unknown> }): string {
+  if (result.rawResponse?.error === 'TRANSACTION_NOT_COMPLETED') return 'TRANSACTION_NOT_COMPLETED';
+  return result.riskFlags[0] ?? 'NOT_FOUND';
 }
 
 /** Direct routes. Runs one check and returns the flat body plus the HTTP status. */
@@ -130,17 +138,25 @@ export async function verifyDirect(
           body: toDirectErrorResponse(
             result.errorMessage ||
               'This bank needs another field. Check the docs for this route.',
+            undefined,
+            String(result.rawResponse.error),
           ),
         };
       }
 
+      const outage = isBankOutage(result);
       return {
-        status: 404,
+        status: outage ? 503 : 404,
         body: {
-          ...toDirectErrorResponse(
-            'Payment could not be verified. Please check your reference and try again.',
-          ),
+          ...(outage
+            ? toDirectErrorResponse(result.errorMessage!, 60, result.errorCode!)
+            : toDirectErrorResponse(
+                'Payment could not be verified. Please check your reference and try again.',
+                undefined,
+                refusalCode(result),
+              )),
           verified: false,
+          needsManualReview: outage,
           reference: result.reference,
           provider: providerKey,
           ...(result.previouslyVerified && result.warning
@@ -184,15 +200,20 @@ export async function verifyDirect(
         return { status: 409, body: toDirectErrorResponse(err.message) };
       }
       if (err.statusCode === 402 || err.message.includes('credits') || err.message.includes('limit')) {
-        return { status: 402, body: toDirectErrorResponse('No verifications left on your monthly quota') };
+        return { status: 402, body: toDirectErrorResponse('No verifications left on your monthly quota', undefined, 'QUOTA_EXCEEDED') };
       }
-      if (err.statusCode === 400) {
-        return { status: 400, body: toDirectErrorResponse(err.message) };
+      if (err.statusCode === 400 || err.statusCode === 403) {
+        return { status: err.statusCode, body: toDirectErrorResponse(err.message, undefined, err.code) };
       }
     }
+    logger.error({ err }, 'Direct verification failed');
     return {
       status: 500,
-      body: toDirectErrorResponse('Payment could not be verified. Please check your reference and try again.'),
+      body: {
+        ...toDirectErrorResponse('Something went wrong on our side. Try again later.', 60, 'INTERNAL_ERROR'),
+        verified: false,
+        needsManualReview: true,
+      },
     };
   }
 }

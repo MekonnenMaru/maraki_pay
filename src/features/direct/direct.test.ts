@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 
 const { verifyTransaction } = vi.hoisted(() => ({ verifyTransaction: vi.fn() }));
-vi.mock('../verification/verification.service', () => ({ verifyTransaction }));
+vi.mock('../verification/verification.service', () => ({
+  verifyTransaction,
+  isBankOutage: (result: { errorCode?: string | null }) => Boolean(result.errorCode?.startsWith('PROVIDER_')),
+}));
 
 import { toDirectSuccessResponse, toDirectErrorResponse, verifyDirect } from './direct.service';
 import { VerificationStatus } from '@prisma/client';
@@ -56,6 +59,33 @@ describe('direct routes', () => {
       creditedPartyName: 'Sara Alemu',
       receiverAccount: '251700000000',
     });
+  });
+
+  const failed = { verified: false, reference: 'ULU12ABCDE', riskFlags: [], rawResponse: {}, errorMessage: 'why' };
+
+  it('answers 503 and asks for a manual check when the bank is down', async () => {
+    verifyTransaction.mockResolvedValue({ ...failed, errorCode: 'PROVIDER_TIMEOUT' });
+    const { status, body } = await verifyDirect('u1', { reference: 'ULU12ABCDE', provider: 'telebirr' });
+    expect(status).toBe(503);
+    expect(body).toMatchObject({ success: false, verified: false, code: 'PROVIDER_TIMEOUT', needsManualReview: true });
+  });
+
+  it.each([
+    [{}, 'NOT_FOUND'],
+    [{ riskFlags: ['RECEIVER_MISMATCH'] }, 'RECEIVER_MISMATCH'],
+    [{ rawResponse: { error: 'TRANSACTION_NOT_COMPLETED' } }, 'TRANSACTION_NOT_COMPLETED'],
+  ])('answers 404 with a reason when the bank did answer: %j', async (extra, code) => {
+    verifyTransaction.mockResolvedValue({ ...failed, errorCode: 'NOT_FOUND', ...extra });
+    const { status, body } = await verifyDirect('u1', { reference: 'ULU12ABCDE', provider: 'mpesa' });
+    expect(status).toBe(404);
+    expect(body).toMatchObject({ code, needsManualReview: false });
+  });
+
+  it('asks for a manual check when our own side fails', async () => {
+    verifyTransaction.mockRejectedValue(new Error('database down'));
+    const { status, body } = await verifyDirect('u1', { reference: 'ULU12ABCDE', provider: 'mpesa' });
+    expect(status).toBe(500);
+    expect(body).toMatchObject({ code: 'INTERNAL_ERROR', needsManualReview: true });
   });
 
   it('builds flat error response', () => {

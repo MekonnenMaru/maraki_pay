@@ -61,3 +61,33 @@ describe('provider fetch retries', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('why a bank gave no receipt', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.FETCH_RETRY_BASE_DELAY_MS;
+  });
+
+  const fails = (cause: object, name = 'TypeError') => async () => {
+    throw Object.assign(new Error('fetch failed'), { name, cause });
+  };
+  it.each([
+    ['PROVIDER_TIMEOUT', fails({}, 'AbortError')],
+    ['PROVIDER_TIMEOUT', fails({ code: 'UND_ERR_CONNECT_TIMEOUT' })],
+    ['PROVIDER_UNREACHABLE', fails({ code: 'ENOTFOUND' })],
+    ['PROVIDER_UNREACHABLE', fails({ code: 'ECONNRESET' })],
+    ['PROVIDER_ACCESS_DENIED', async () => new Response('', { status: 403 })],
+    ['PROVIDER_BUSY', async () => new Response('', { status: 429 })],
+    ['PROVIDER_ERROR', async () => new Response('', { status: 502 })],
+    ['PROVIDER_BAD_RESPONSE', async () => new Response('<html>blocked</html>')],
+    ['NOT_FOUND', async () => new Response('', { status: 404 })],
+    [null, async () => Response.json({ ok: true })],
+  ])('reports %s', async (expected, answer) => {
+    process.env.FETCH_RETRY_BASE_DELAY_MS = '0';
+    vi.stubGlobal('fetch', vi.fn(answer));
+    const { fetchJson, withFetchFailure } = await import('./provider-utils');
+    const { result, failure } = await withFetchFailure(() => fetchJson('https://example.test'));
+    expect(failure).toBe(expected);
+    expect(result).toEqual(expected ? null : { ok: true });
+  });
+});

@@ -34,6 +34,16 @@ export const mpesaProvider: PaymentProviderAdapter = {
       Referer: 'https://m-pesabusiness.safaricom.et/',
     });
 
+    // Safaricom's own "does not exist" answer.
+    if (data?.responseCode === '2032') {
+      return {
+        verified: false,
+        status: VerificationStatus.NOT_FOUND,
+        currency: 'ETB',
+        raw: { provider: 'M-Pesa', reference, error: 'NOT_FOUND', responseDescription: data.responseDescription },
+      };
+    }
+
     if (!data || data.responseCode !== '0' || !data.base64Data) {
       return {
         verified: false,
