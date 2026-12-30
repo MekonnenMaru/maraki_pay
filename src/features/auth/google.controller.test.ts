@@ -103,6 +103,7 @@ describe('Google sign-in', () => {
     const { url } = await start();
     expect(url.origin).toBe('https://accounts.google.com');
     expect(url.searchParams.get('redirect_uri')).toBe('https://pay.example/auth/google/callback');
+    expect(url.searchParams.get('scope')).toBe('openid email');
   });
 
   it('does nothing without keys', async () => {
@@ -119,6 +120,14 @@ describe('Google sign-in', () => {
       credits: 100,
       authIdentities: { create: { provider: 'GOOGLE', providerUserId: '123' } },
     });
+  });
+
+  it.each([
+    ['abebe.kebede12@gmail.com', 'Abebe Kebede'],
+    ['12345@gmail.com', 'User'],
+  ])('names %s as %s when Google sends no name', async (email, name) => {
+    await finish({ email, name: undefined });
+    expect(db.user.create.mock.calls[0]![0].data.name).toBe(name);
   });
 
   it('signs in a returning user without creating another account', async () => {

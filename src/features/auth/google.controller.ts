@@ -15,6 +15,12 @@ function redirectUri(req: Request): string {
   return `${base}/auth/google/callback`;
 }
 
+/** `abebe.kebede12@gmail.com` → `Abebe Kebede`. Google sends no name without the `profile` scope. */
+function nameFromEmail(email: string): string {
+  const words = (email.split('@')[0] ?? '').split(/[^\p{L}]+/u).filter(Boolean);
+  return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') || 'User';
+}
+
 function sameText(a: string, b: string): boolean {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
@@ -38,7 +44,9 @@ export function googleStart(req: Request, res: Response) {
     client_id: env.GOOGLE_CLIENT_ID!,
     redirect_uri: redirectUri(req),
     response_type: 'code',
-    scope: 'openid email profile',
+    // No `profile`: Google repeats the scopes in the callback address, and server firewalls
+    // (ModSecurity) answer 403 to `userinfo.profile` because `.profile` is a system file name.
+    scope: 'openid email',
     state,
     nonce,
     prompt: 'select_account',
@@ -73,7 +81,7 @@ export function readGoogleProfile(idToken: string, nonce: string): GoogleProfile
   return {
     sub: claims.sub,
     email: claims.email,
-    name: (name || claims.email.split('@')[0] || 'User').slice(0, 120),
+    name: (name || nameFromEmail(claims.email)).slice(0, 120),
   };
 }
 
