@@ -91,6 +91,17 @@
                   data-danger="<%= u.isActive ? '1' : '0' %>"
                   data-back="/admin/users"
                 ><%= u.isActive ? 'Suspend' : 'Enable' %></button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost-danger"
+                  data-open-modal="confirmActionModal"
+                  data-action="/admin/users/<%= u.id %>/delete"
+                  data-title="Delete user"
+                  data-message="Delete <%= u.name %> (<%= u.email %>) for good? Their account, sign-in and API keys are removed and can't be restored. Payments and check history are kept as “Deleted user”."
+                  data-submit="Delete user"
+                  data-danger="1"
+                  data-back="/admin/users"
+                >Delete</button>
                 <% } %>
               </div>
             </td>

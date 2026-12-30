@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { CreditTransactionType } from '@prisma/client';
+import { logger } from '../../shared/utils/logger';
+import { deleteUser } from './deleted-user';
 import { AppError } from '../../shared/utils/errors';
 import { getRequestMeta } from '../../shared/utils/requestMeta';
 import { env } from '../../config/env';
@@ -222,6 +224,19 @@ export function toggleUserAction(req: Request, res: Response) {
   const id = String(req.params.id);
   const back = typeof req.body.back === 'string' ? req.body.back : `/admin/users/${id}`;
   return adminAction(req, res, back, () => toggleUserActive(id, actor(req)));
+}
+
+/** Admin. Deletes a subscriber for good. */
+export async function deleteUserAction(req: Request, res: Response) {
+  const id = String(req.params.id);
+  try {
+    await deleteUser(id, actor(req));
+    return res.redirect(`/admin/users?message=${encodeURIComponent('User deleted')}`);
+  } catch (err) {
+    if (!(err instanceof AppError)) logger.error(err);
+    const message = err instanceof AppError ? err.message : 'Could not delete the user';
+    return res.redirect(`/admin/users?error=${encodeURIComponent(message)}`);
+  }
 }
 
 /** Admin. Changes the plan on a subscriber. */

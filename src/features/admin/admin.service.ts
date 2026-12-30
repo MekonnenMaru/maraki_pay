@@ -9,6 +9,8 @@ import { lockApiKey, enableApiKey, disableApiKey, deleteApiKey } from '../api-ke
 import { getPurchasedTopUpThisMonth } from '../credits/credit.service';
 import { getDefaultPlan, requireActivePlan } from '../catalog/catalog.service';
 import { addDays, syncSubscriptionStatus } from '../subscription/subscription.service';
+import { isDeletedEmail } from '../../shared/utils/deletedEmail';
+import { notDeleted } from './deleted-user';
 import { attachProviderLogos } from '../providers/provider-logos';
 
 type ActorMeta = {
@@ -64,7 +66,7 @@ export async function getAdminOverview() {
       _count: { _all: true },
     }),
     prisma.user.count({ where: { role: UserRole.USER, isActive: true } }),
-    prisma.user.count({ where: { role: UserRole.USER, createdAt: { gte: monthStart } } }),
+    prisma.user.count({ where: { role: UserRole.USER, createdAt: { gte: monthStart }, ...notDeleted } }),
     prisma.paymentOrder.aggregate({
       where: { status: 'PAID', paidAt: { gte: monthStart } },
       _sum: { amountEtb: true },
@@ -94,7 +96,7 @@ export async function getAdminOverview() {
       take: 6,
     }),
     prisma.user.findMany({
-      where: { role: UserRole.USER },
+      where: { role: UserRole.USER, ...notDeleted },
       orderBy: { createdAt: 'desc' },
       take: 5,
       select: { id: true, name: true, email: true, createdAt: true, plan: true, isActive: true },
@@ -188,7 +190,7 @@ export async function getAdminStats() {
 /** Admin. Subscribers, with search and paging. */
 export async function listUsers(query: Record<string, unknown> = {}) {
   const { page, limit, skip } = parsePagination(query, { limit: 25 });
-  const where: Prisma.UserWhereInput = {};
+  const where: Prisma.UserWhereInput = { ...notDeleted };
   if (query.role === 'admin') where.role = UserRole.ADMIN;
   if (query.role === 'user') where.role = UserRole.USER;
   if (typeof query.q === 'string' && query.q.trim()) {
@@ -308,7 +310,7 @@ export async function getUserDetail(userId: string) {
       },
     },
   });
-  if (!user) throw new AppError('User not found', 404);
+  if (!user || isDeletedEmail(user.email)) throw new AppError('User not found', 404);
 
   const monthStart = startOfMonth();
   const [verified, failed, monthCount, credits, usage, recentVerifications] = await Promise.all([
@@ -355,10 +357,12 @@ export async function adminUpdateUser(
   actor?: ActorMeta,
 ) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new AppError('User not found', 404);
+  if (!user || isDeletedEmail(user.email)) throw new AppError('User not found', 404);
   if (input.isActive === false && actor?.actorUserId === userId) {
     throw new ForbiddenError('You cannot suspend your own account');
   }
+
+  if (input.email && isDeletedEmail(input.email)) throw new AppError('Use a real email address', 400);
 
   const updated = await prisma.user.update({
     where: { id: userId },
@@ -394,7 +398,7 @@ export async function adminSetUserPassword(
   if (password !== input.confirmPassword) throw new AppError('Passwords do not match', 400);
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new AppError('User not found', 404);
+  if (!user || isDeletedEmail(user.email)) throw new AppError('User not found', 404);
 
   await prisma.user.update({
     where: { id: userId },
@@ -468,7 +472,7 @@ export async function updateUserPlan(userId: string, planCode: string, actor?: A
 /** Admin. Pauses or restores a subscriber. */
 export async function toggleUserActive(userId: string, actor?: ActorMeta) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new AppError('User not found', 404);
+  if (!user || isDeletedEmail(user.email)) throw new AppError('User not found', 404);
   if (user.role === UserRole.ADMIN) {
     throw new ForbiddenError('Cannot suspend admin accounts');
   }
@@ -627,6 +631,7 @@ export async function updateOwnAccount(
     data.name = input.name.trim();
   }
   if (typeof input.email === 'string' && input.email.includes('@')) {
+    if (isDeletedEmail(input.email)) throw new AppError('Use a real email address', 400);
     const taken = await prisma.user.findFirst({
       where: { email: input.email.trim(), NOT: { id: userId } },
     });
