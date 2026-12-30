@@ -1,13 +1,14 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { User, UserRole } from '@prisma/client';
+import { Prisma, User, UserRole } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { env } from '../../config/env';
 import { AppError, UnauthorizedError } from '../../shared/utils/errors';
 import { getDefaultPlan } from '../catalog/catalog.service';
 import { assertRegistrationOpen } from '../platform/platform.service';
 import { LoginInput, RegisterInput } from './auth.schema';
+import { checkEmailCode, replaceEmailCode, sendEmailCode } from './email-code.service';
 
 /** Auth. Claims stored in the session token. */
 export interface AuthTokenPayload {
@@ -25,29 +26,85 @@ function signToken(user: User): string {
   return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN } as jwt.SignOptions);
 }
 
-/** Auth. Creates a subscriber on the free plan. */
-export async function registerUser(input: RegisterInput) {
+async function prepareSignUp(input: RegisterInput) {
   await assertRegistrationOpen();
-
   const existing = await prisma.user.findUnique({ where: { email: input.email } });
   if (existing) {
     throw new UnauthorizedError('Email already registered');
   }
+  return { name: input.name, email: input.email, passwordHash: await bcrypt.hash(input.password, 12) };
+}
 
-  const passwordHash = await bcrypt.hash(input.password, 12);
+async function createSubscriber(account: { name: string; email: string; passwordHash: string }) {
   const defaultPlan = await getDefaultPlan();
-  const user = await prisma.user.create({
-    data: {
-      name: input.name,
-      email: input.email,
-      passwordHash,
-      plan: defaultPlan.code,
-      monthlyLimit: defaultPlan.monthlyLimit,
-      credits: defaultPlan.monthlyLimit,
-    },
-  });
+  try {
+    const user = await prisma.user.create({
+      data: {
+        ...account,
+        plan: defaultPlan.code,
+        monthlyLimit: defaultPlan.monthlyLimit,
+        credits: defaultPlan.monthlyLimit,
+      },
+    });
+    return { user: sanitizeUser(user), token: signToken(user) };
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw new UnauthorizedError('Email already registered');
+    }
+    throw err;
+  }
+}
 
-  return { user: sanitizeUser(user), token: signToken(user) };
+/** Auth. Creates a subscriber without checking the email. Used only when outgoing email is not set up. */
+export async function registerUser(input: RegisterInput) {
+  return createSubscriber(await prepareSignUp(input));
+}
+
+/** Auth. Emails a sign-up code. No account exists until `finishSignUp`. Returns the code's id. */
+export async function startSignUp(input: RegisterInput): Promise<string> {
+  return sendEmailCode({ purpose: 'SIGN_UP', ...(await prepareSignUp(input)) });
+}
+
+/** Auth. Creates the account once the emailed code is right. */
+export async function finishSignUp(codeId: string, code: string) {
+  await assertRegistrationOpen();
+  const { name, email, passwordHash } = await checkEmailCode(codeId, 'SIGN_UP', code);
+  return createSubscriber({ name: name!, email, passwordHash: passwordHash! });
+}
+
+/** Auth. Emails a new sign-up code. */
+export async function resendSignUp(codeId: string): Promise<string> {
+  await assertRegistrationOpen();
+  return replaceEmailCode(codeId, 'SIGN_UP');
+}
+
+async function canReset(email: string) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  return Boolean(user?.isActive);
+}
+
+/** Auth. Emails a reset code. Behaves the same when no account uses the email, so it reveals nothing. */
+export async function startPasswordReset(email: string): Promise<string> {
+  return sendEmailCode({ purpose: 'RESET_PASSWORD', email }, { deliver: () => canReset(email) });
+}
+
+/** Auth. Emails a new reset code. */
+export async function resendPasswordReset(codeId: string): Promise<string> {
+  return replaceEmailCode(codeId, 'RESET_PASSWORD', { deliver: canReset });
+}
+
+/** Auth. Saves the new password once the emailed code is right, and signs in. */
+export async function finishPasswordReset(codeId: string, code: string, password: string) {
+  const { email } = await checkEmailCode(codeId, 'RESET_PASSWORD', code);
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user?.isActive) {
+    throw new UnauthorizedError('Account is suspended. Contact support.');
+  }
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await bcrypt.hash(password, 12) },
+  });
+  return { user: sanitizeUser(updated), token: signToken(updated) };
 }
 
 /** Auth. Checks the password and signs a session token. */

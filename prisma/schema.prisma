@@ -17,6 +17,11 @@ enum UserRole {
   ADMIN
 }
 
+enum EmailCodePurpose {
+  SIGN_UP
+  RESET_PASSWORD
+}
+
 enum ApiKeyStatus {
   ACTIVE
   LOCKED
@@ -155,6 +160,25 @@ model AuthIdentity {
 
   @@unique([provider, providerUserId])
   @@index([userId])
+}
+
+/// One emailed 6-digit code. Rows are kept for a day to limit how many emails an address gets.
+model EmailCode {
+  /// Random and secret: the browser that asked for the code holds it in a cookie.
+  id           String           @id
+  purpose      EmailCodePurpose
+  email        String
+  codeHash     String
+  attempts     Int              @default(0)
+  expiresAt    DateTime
+  createdAt    DateTime         @default(now())
+
+  /// Sign-up only: details of the account to create once the code is right.
+  name         String?
+  passwordHash String?
+
+  @@index([email, purpose, createdAt])
+  @@index([createdAt])
 }
 
 

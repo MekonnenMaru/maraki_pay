@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { loginUser, registerUser } from '../auth/auth.service';
+import { loginUser, registerUser, startSignUp } from '../auth/auth.service';
 import {
   listVerifications,
   getVerificationDetail,
@@ -19,6 +19,7 @@ import {
   deleteApiKey,
 } from '../api-keys/apiKey.service';
 import { AppError } from '../../shared/utils/errors';
+import { logger } from '../../shared/utils/logger';
 import { getRequestMeta } from '../../shared/utils/requestMeta';
 import {
   getSubscriberProfile,
@@ -36,6 +37,8 @@ import { listProvidersFromDb } from '../providers/provider.service';
 import { attachProviderLogos } from '../providers/provider-logos';
 import { loginSchema, registerSchema } from '../auth/auth.schema';
 import { renderLogin, renderRegister, setSessionCookie } from '../auth/auth.pages';
+import { rememberCode } from '../auth/email-code.controller';
+import { isMailEnabled } from '../../shared/mail/mailer';
 import { getRadarStatus, updateRadarSettings } from '../radar/radar.service';
 import {
   listPlans,
@@ -151,7 +154,7 @@ export async function loginAction(req: Request, res: Response) {
   }
 }
 
-/** Pages. Creates an account and signs in. */
+/** Pages. Emails a sign-up code, or creates the account at once when outgoing email is not set up. */
 export async function registerAction(req: Request, res: Response) {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -159,11 +162,16 @@ export async function registerAction(req: Request, res: Response) {
     return renderRegister(res, { status: 400, error, values: typedValues(req) });
   }
   try {
+    if (isMailEnabled()) {
+      rememberCode(res, 'SIGN_UP', await startSignUp(parsed.data));
+      return res.redirect('/register/verify');
+    }
     const result = await registerUser(parsed.data);
     setSessionCookie(res, result.token);
     return res.redirect('/dashboard');
   } catch (err) {
     const known = err instanceof AppError;
+    if (!known) logger.error(err);
     return renderRegister(res, {
       status: known ? err.statusCode : 500,
       error: known ? err.message : 'Registration failed',

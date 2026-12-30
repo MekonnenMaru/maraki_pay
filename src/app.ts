@@ -1,3 +1,5 @@
+// Must come first: Express 4 lets an error in an async handler crash the server. This sends it to errorHandler.
+import 'express-async-errors';
 import express from 'express';
 import path from 'path';
 import cookieParser from 'cookie-parser';

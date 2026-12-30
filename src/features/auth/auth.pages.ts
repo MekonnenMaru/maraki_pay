@@ -2,9 +2,11 @@ import { Response } from 'express';
 import { env } from '../../config/env';
 import { attachProviderLogos } from '../providers/provider-logos';
 import { listProviders } from '../providers/registry/registry';
+import { isMailEnabled } from '../../shared/mail/mailer';
 import { getPlatformSettings } from '../platform/platform.service';
 
 type FormState = { status?: number; error?: string | null; values?: { name?: string; email?: string } };
+type CodeFormState = FormState & { sent?: boolean };
 
 /** Google sign-in. True when both keys are set. */
 export function isGoogleEnabled(): boolean {
@@ -27,12 +29,36 @@ function sharedLocals(form: FormState) {
     values: { name: form.values?.name ?? '', email: form.values?.email ?? '' },
     banks: attachProviderLogos(listProviders()),
     googleEnabled: isGoogleEnabled(),
+    mailEnabled: isMailEnabled(),
   };
 }
 
 /** Auth pages. Sign-in form. */
 export function renderLogin(res: Response, form: FormState = {}) {
   res.status(form.status ?? 200).render('pages/login', { title: 'Sign in', ...sharedLocals(form) });
+}
+
+/** Auth pages. Form for the emailed sign-up code. */
+export function renderVerifyEmail(res: Response, form: CodeFormState) {
+  res.status(form.status ?? 200).render('pages/verify-email', {
+    title: 'Check your email',
+    ...sharedLocals(form),
+    sent: form.sent ?? false,
+  });
+}
+
+/** Auth pages. Asks which account forgot its password. */
+export function renderForgotPassword(res: Response, form: FormState = {}) {
+  res.status(form.status ?? 200).render('pages/forgot-password', { title: 'Forgot password', ...sharedLocals(form) });
+}
+
+/** Auth pages. Form for the emailed reset code and the new password. */
+export function renderResetPassword(res: Response, form: CodeFormState) {
+  res.status(form.status ?? 200).render('pages/reset-password', {
+    title: 'Choose a new password',
+    ...sharedLocals(form),
+    sent: form.sent ?? false,
+  });
 }
 
 /** Auth pages. Create-account form, or the closed message when sign-ups are off. */

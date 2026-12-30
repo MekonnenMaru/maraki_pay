@@ -9,6 +9,7 @@ import { backfillLegacySubscriptions } from './features/subscription/subscriptio
 import { ensureSiteDefaults } from './features/cms/cms.service';
 import { ensurePlatformSettings } from './features/platform/platform.service';
 import { ensurePaymentMethodDefaults } from './features/payments/payment.service';
+import { isMailEnabled } from './shared/mail/mailer';
 import { logger } from './shared/utils/logger';
 import { isMysqlReadOnlyError } from './shared/utils/mysql-errors';
 
@@ -41,6 +42,10 @@ async function main() {
   await initDatabase();
   await connectDatabase();
   await runStartupBootstrap();
+
+  if (env.NODE_ENV === 'production' && !isMailEnabled()) {
+    logger.warn('SMTP is not set up: sign-ups are not checking emails, and Forgot password is off');
+  }
 
   app.listen(env.PORT, () => {
     logger.info(`Server running at http://localhost:${env.PORT}`);

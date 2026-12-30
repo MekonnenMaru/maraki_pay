@@ -114,6 +114,12 @@
 }
 .auth-reveal:hover { color: var(--text); }
 .auth-hint { margin-top: 0.4rem; font-size: 0.84rem; color: var(--text-2); }
+.auth-forgot { margin: -0.4rem 0 1rem; font-size: 0.88rem; text-align: right; }
+.auth-forgot a { font-weight: 600; }
+.auth-code { font-variant-numeric: tabular-nums; letter-spacing: 0.3em; }
+.auth-resend { margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-2); }
+.auth-resend button { border: 0; padding: 0; background: none; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; }
+.auth-resend button:hover { text-decoration: underline; }
 .auth-submit { width: 100%; height: 46px; margin-top: 0.4rem; font-size: 0.98rem; }
 [data-theme="dark"] .auth-submit, [data-theme="dark"] .auth-submit:hover { color: #04291c; }
 [data-theme="dark"] .auth-page .alert-err { border-color: rgba(248, 113, 113, 0.35); }

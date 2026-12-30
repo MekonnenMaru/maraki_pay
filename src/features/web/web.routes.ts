@@ -1,6 +1,17 @@
 import { Router } from 'express';
 import { googleCallback, googleStart } from '../auth/google.controller';
 import { optionalAuth, requireWebAuth, requireWebAdmin } from '../auth/auth.middleware';
+import { emailLimiter, loginLimiters } from '../auth/auth.limits';
+import {
+  forgotPasswordAction,
+  forgotPasswordPage,
+  resendResetAction,
+  resendSignUpAction,
+  resetPasswordAction,
+  resetPasswordPage,
+  verifyEmailAction,
+  verifyEmailPage,
+} from '../auth/email-code.controller';
 import adminRoutes from '../admin/admin.routes';
 import {
   home,
@@ -51,8 +62,16 @@ router.use(optionalAuth);
 router.get('/', home);
 router.get('/login', loginPage);
 router.get('/register', registerPage);
-router.post('/login', loginAction);
-router.post('/register', registerAction);
+router.post('/login', loginLimiters, loginAction);
+router.post('/register', emailLimiter, registerAction);
+router.get('/register/verify', verifyEmailPage);
+router.post('/register/verify', verifyEmailAction);
+router.post('/register/resend', emailLimiter, resendSignUpAction);
+router.get('/forgot-password', forgotPasswordPage);
+router.post('/forgot-password', emailLimiter, forgotPasswordAction);
+router.get('/reset-password', resetPasswordPage);
+router.post('/reset-password', resetPasswordAction);
+router.post('/reset-password/resend', emailLimiter, resendResetAction);
 router.get('/logout', logoutAction);
 router.get('/auth/google', googleStart);
 router.get('/auth/google/callback', googleCallback);
